@@ -19,8 +19,6 @@ from covid_abm.spline_basis import (
 # Human-readable name of each counterfactual policy, keyed by COUNTERFACTUAL_TYPE.
 # "factual" = the county's real school/occ intervention series; "flipped" = 1 -
 # factual. Used in plot titles and the counterfactual_policies.txt reference.
-# Calibration-folder suffix for a non-default MIXING / STAGE_DURATIONS (set by main.py).
-MODEL_VARIANT = os.environ.get("MODEL_VARIANT", "")
 
 CF_POLICY_DESC = {
     1:  "all-open (school open, work open)",
@@ -41,12 +39,10 @@ CF_FOLDER_MAP = {
 
 
 def write_factual_run_csvs(sim, output_dir, case_numbers, full_cases, r_t_history, k):
-    """After the factual run (CF 7), write four summary CSVs to output_dir:
+    """After the factual run (CF 7), write three summary CSVs to output_dir:
       r_t_daily.csv               day, date, phase, r_t    (the R_t the simulator used each day)
       seirv_daily.csv             day, date, S, E, I, R, V   (mean agent counts over CF iterations)
       cases_sim_vs_observed.csv   day, date, simulated_cases, simulated_cases_sd, observed_cases
-      seir_rates_daily.csv        day, date, phase, r_t, beta, sigma, gamma, sigma_eff, gamma_eff, R_eff,
-                                  doses, new_E, k   (SEIRV rates of the run, seirv_fit.infer_rates)
     `day` is the simulation step t (burn-in included); `date` comes from intervention.csv.
     full_cases: one array per iteration of daily reported cases over all simulated days."""
     md = sim.config['simulation_metadata']
@@ -88,12 +84,7 @@ def write_factual_run_csvs(sim, output_dir, case_numbers, full_cases, r_t_histor
         'observed_cases': observed,
     }).to_csv(os.path.join(output_dir, 'cases_sim_vs_observed.csv'), index=False)
 
-    # 4) SEIRV-equivalent beta, sigma, gamma per day (README section 10)
-    from seirv_fit import infer_rates
-    rates = infer_rates(seirv, pd.read_csv(os.path.join(output_dir, 'cases_sim_vs_observed.csv')),
-                        pd.read_csv(os.path.join(output_dir, 'r_t_daily.csv')), k, md)
-    rates.to_csv(os.path.join(output_dir, 'seir_rates_daily.csv'), index=False)
-    print(f"[INFO] wrote r_t_daily.csv, seirv_daily.csv, cases_sim_vs_observed.csv, seir_rates_daily.csv "
+    print(f"[INFO] wrote r_t_daily.csv, seirv_daily.csv, cases_sim_vs_observed.csv "
           f"({len(full_cases)} iterations, {num_steps - burn_in} days after burn-in) to {output_dir}", flush=True)
 
 
@@ -344,7 +335,7 @@ def execute(sim, runner, Y_actual, epoch, epochs, n_steps=28, loss_cutoff_step=N
         # result_graphs/... so an existing calibration/CF result is never
         # overwritten. Unset -> original behaviour.
         cf_out = os.environ.get("CF_OUTPUT_DIR")
-        output_dir = cf_out or f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}{MODEL_VARIANT}'
+        output_dir = cf_out or f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}'
         os.makedirs(output_dir, exist_ok=True)
 
         cf_folder_name = CF_FOLDER_MAP.get(cf_type, f"type_{cf_type}")
@@ -417,8 +408,8 @@ def execute(sim, runner, Y_actual, epoch, epochs, n_steps=28, loss_cutoff_step=N
         plt.legend()
         
         metro_phase = sim.config['simulation_metadata'].get('metro_calibration_phase', 0)
-        os.makedirs(f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}{MODEL_VARIANT}/{epoch}', exist_ok=True)
-        plt.savefig(f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}{MODEL_VARIANT}/{epoch}/simulation_results.png')
+        os.makedirs(f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}/{epoch}', exist_ok=True)
+        plt.savefig(f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}/{epoch}/simulation_results.png')
         plt.close()
 
         trans_substep = runner.initializer.transition_function['0'].new_transmission
@@ -435,7 +426,7 @@ def execute(sim, runner, Y_actual, epoch, epochs, n_steps=28, loss_cutoff_step=N
                 plt.grid(True)
                 plt.legend()
                 plt.tight_layout()
-                plt.savefig(f"result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}{MODEL_VARIANT}/{epoch}/{stage}_proportion.png")
+                plt.savefig(f"result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}/{epoch}/{stage}_proportion.png")
                 plt.close()
 
     if epoch == epochs - 1:
@@ -672,7 +663,7 @@ def eval_net(sim, runner):
         cf_folder_map = CF_FOLDER_MAP
 
         param_load_phase = 0 if metro_phase == 0 else 2
-        base_dir = f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{param_load_phase}{MODEL_VARIANT}'
+        base_dir = f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{param_load_phase}'
         # CF_PARAM_FILE lets a CF run use a specific frozen calibration
         # (e.g. a waning-mode fit) without staging it into result_graphs/...
         param_file = os.environ.get("CF_PARAM_FILE") or os.path.join(base_dir, "calibrated_params.txt")
@@ -767,7 +758,7 @@ def eval_net(sim, runner):
                 all_full_cases.append(runner.state_trajectory[-1][-1]['environment']['daily_infected'].detach().cpu().numpy())
 
                 substep = runner.initializer.transition_function['0'].new_transmission
-                output_dir = os.environ.get("CF_OUTPUT_DIR") or f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{param_load_phase}{MODEL_VARIANT}'
+                output_dir = os.environ.get("CF_OUTPUT_DIR") or f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{param_load_phase}'
                 os.makedirs(output_dir, exist_ok=True)
                 path = f'{output_dir}/counterfactual_data{cf_type}_proportions.csv'
 
@@ -998,7 +989,7 @@ def eval_net(sim, runner):
 
         if epoch == epochs - 1:
             substep = runner.initializer.transition_function['0'].new_transmission
-            output_dir = f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}{MODEL_VARIANT}'
+            output_dir = f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}'
             os.makedirs(output_dir, exist_ok=True)  # not yet created when EPOCHS <= curriculum length
             path = f'{output_dir}/training_proportions.csv'
             substep.save_proportions_to_disk(path)
@@ -1069,7 +1060,7 @@ def eval_net(sim, runner):
     iters = np.arange(1, epochs + 1)
     data = np.column_stack((iters, loss_array))
 
-    output_dir = f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}{MODEL_VARIANT}'
+    output_dir = f'result_graphs/{population}/{date}/{initial_rate}_{exposed_to_infected}_{infected_to_recovered}_{with_k}_{with_vacc}_{use_7day_avg}_metro_{metro_phase}'
     with open(os.path.join(output_dir, "training_loss.csv"), mode='w', newline='') as file:
         writer = csv.writer(file)
         writer.writerow(['Iteration', 'Task Loss'])

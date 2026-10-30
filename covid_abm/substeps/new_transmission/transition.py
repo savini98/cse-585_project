@@ -204,25 +204,6 @@ class NewTransmission(SubstepTransitionMessagePassing):
             "INFECTED_TO_RECOVERED_TIME"
         ]
 
-        # --- SEIRV-equivalence switches (config.yaml epidemic block) ----------
-        #   MIXING: network     -> force on agent i from its infectious contacts (_lam)
-        #           mean_field  -> every agent gets force R * (#INFECTED) / N: no networks,
-        #                          no age susceptibility, no E infectiousness, no gamma
-        #                          infectiousness profile, no layer weights or closures
-        #   STAGE_DURATIONS: fixed       -> E and I last a fixed number of days
-        #                    exponential -> each day an agent leaves E with probability
-        #                                   1 - exp(-1/EXPOSED_TO_INFECTED_TIME), and I with
-        #                                   1 - exp(-1/INFECTED_TO_RECOVERED_TIME)
-        # mean_field + exponential (+ waning none or stochastic) is a stochastic SEIRV model;
-        # seirv.py runs the same model without agents.
-        _md = self.config["simulation_metadata"]
-        self.mixing = _md.get("MIXING", "network")
-        self.stage_durations = _md.get("STAGE_DURATIONS", "fixed")
-        if self.mixing not in ("network", "mean_field"):
-            raise ValueError(f"MIXING must be network or mean_field, got {self.mixing!r}")
-        if self.stage_durations not in ("fixed", "exponential"):
-            raise ValueError(f"STAGE_DURATIONS must be fixed or exponential, got {self.stage_durations!r}")
-
         # --- Configurable immunity waning (R -> S and VACCINATED -> S) --------
         # Selected before the run via config.yaml; not learnable, not a
         # counterfactual. Natural immunity (I -> R -> S) and vaccine immunity
@@ -287,8 +268,6 @@ class NewTransmission(SubstepTransitionMessagePassing):
         # History rows: [t, hh_new, school_new, occ_new, comm_new,
         #                hh_force, school_force, occ_force, comm_force, new_total]
         self.layer_attribution = os.environ.get("LAYER_ATTRIBUTION", "0") == "1"
-        if self.config["simulation_metadata"].get("MIXING", "network") == "mean_field":
-            self.layer_attribution = False   # no contact layers to attribute to
         self.layer_attribution_history = []
         self._edge_layer = None
         self.LAYER_NAMES = ("hh", "school", "occ", "comm")
@@ -547,26 +526,8 @@ class NewTransmission(SubstepTransitionMessagePassing):
         current_stages = newly_exposed_today*self.EXPOSED_VAR + stage_progression
         return current_stages
 
-    def _draw_stage_duration(self, t, mean_days, call_id, like):
-        """STAGE_DURATIONS: exponential. Days spent in a stage when leaving it has daily
-        probability p = 1 - exp(-1 / mean_days): Geometric(p) on 1, 2, ..., one draw per agent."""
-        p = 1.0 - math.exp(-1.0 / mean_days)
-        gen = self._crn_gen(t, call_id) if self._generating_cf() else None
-        u = torch.rand(like.shape, generator=gen, device=like.device)
-        return (torch.floor(torch.log1p(-u) / math.log1p(-p)) + 1).to(like.dtype)
-
     def update_transition_times(self, t, agents_next_stage_times, newly_exposed_today, current_stages):
         """Note: not differentiable"""
-        if self.stage_durations == "exponential":
-            new_transition_times = torch.clone(agents_next_stage_times)
-            curr_stages = torch.clone(current_stages).long()
-            d_exposed = self._draw_stage_duration(t, self.EXPOSED_TO_INFECTED_TIME, "dur_exposed", agents_next_stage_times)
-            d_infected = self._draw_stage_duration(t, self.INFECTED_TO_RECOVERED_TIME, "dur_infected", agents_next_stage_times)
-            leaving_i = (curr_stages == self.INFECTED_VAR) & (agents_next_stage_times == t)
-            leaving_e = (curr_stages == self.EXPOSED_VAR) & (agents_next_stage_times == t)
-            new_transition_times[leaving_i] = self.INFINITY_TIME
-            new_transition_times[leaving_e] = t + d_infected[leaving_e]
-            return newly_exposed_today*(t + d_exposed) + (1 - newly_exposed_today)*new_transition_times
         exposed_to_infected_time = self.EXPOSED_TO_INFECTED_TIME
         new_transition_times = torch.clone(agents_next_stage_times) 
         curr_stages = torch.clone(current_stages).long()
@@ -919,12 +880,6 @@ class NewTransmission(SubstepTransitionMessagePassing):
     def update_initial_times(self, agents_next_stage_times, agents_infected_time, agents_stages):
         infected_to_recovered_time = self.INFECTED_TO_RECOVERED_TIME
         exposed_to_infected_time = self.EXPOSED_TO_INFECTED_TIME
-        if self.stage_durations == "exponential":
-            # seeded at t = 0: leave E / I at a random step >= 1
-            exposed_to_infected_time = self._draw_stage_duration(
-                0, self.EXPOSED_TO_INFECTED_TIME, "dur_exposed", agents_next_stage_times)[agents_stages == self.EXPOSED_VAR]
-            infected_to_recovered_time = self._draw_stage_duration(
-                0, self.INFECTED_TO_RECOVERED_TIME, "dur_infected", agents_next_stage_times)[agents_stages == self.INFECTED_VAR]
 
         agents_infected_time[agents_stages==self.EXPOSED_VAR] = -1
         agents_infected_time[agents_stages==self.INFECTED_VAR] = -1*self.EXPOSED_TO_INFECTED_TIME
@@ -1657,21 +1612,16 @@ class NewTransmission(SubstepTransitionMessagePassing):
             all_node_attr, edge_index=all_edgelist, edge_attr=all_edgeattr, t=t
         )
 
-        if self.mixing == "mean_field":
-            n_infected = (current_stages == self.INFECTED_VAR).sum()
-            new_transmission = (R * n_infected / current_stages.size(0)) * torch.ones(
-                current_stages.size(0), 1, device=self.device)
-        else:
-            new_transmission = self.propagate(
-                agents_data.edge_index,
-                x=agents_data.x,
-                edge_attr=agents_data.edge_attr,
-                t=agents_data.t,
-                R=R,
-                SFSusceptibility=SFSusceptibility,
-                SFInfector=SFInfector,
-                lam_gamma_integrals=all_lam_gamma.squeeze(),
-            )
+        new_transmission = self.propagate(
+            agents_data.edge_index,
+            x=agents_data.x,
+            edge_attr=agents_data.edge_attr,
+            t=agents_data.t,
+            R=R,
+            SFSusceptibility=SFSusceptibility,
+            SFInfector=SFInfector,
+            lam_gamma_integrals=all_lam_gamma.squeeze(),
+        )
 
         prob_not_infected = torch.exp(-1 * new_transmission)
         probs = torch.hstack((1 - prob_not_infected, prob_not_infected))

@@ -40,19 +40,6 @@ epidemic:
   R_T_INIT: 2.5                      # starting value
   R_T_BURN_IN: 1.0                   # fixed R_t during the 14 burn-in days (both scripts)
 
-  # --- Model structure ---------------------------------------------------------
-  # MIXING: network     contacts on the county's networks (the calibrated paper model)
-  #         mean_field  everyone mixes evenly: daily force R_t x (# infected) / N on every agent,
-  #                     no networks, closures, age susceptibility or E infectiousness
-  # STAGE_DURATIONS: fixed        E and I last fixed numbers of days
-  #                  exponential  each day E -> I with prob. 1 - exp(-1/EXPOSED_TO_INFECTED_TIME),
-  #                               I -> R with prob. 1 - exp(-1/INFECTED_TO_RECOVERED_TIME)
-  # mean_field + exponential, with waning none or stochastic, is a stochastic SEIRV model whose beta
-  # is R_t; seirv.py runs the same model without agents. Calibrations of a non-default structure are
-  # stored in their own folder (..._metro_0_<MIXING>_<STAGE_DURATIONS>).
-  MIXING: network
-  STAGE_DURATIONS: fixed
-
   # --- Immunity waning: none | fixed | stochastic -----------------------------
   IMMUNITY_WANING_MODE: fixed
   RECOVERED_TO_SUSCEPTIBLE_TIME: 60  # R -> S, days (fixed mode)
@@ -97,8 +84,6 @@ simulation_metadata:
   EXPOSED_VAR: 1
   GENERATING_COUNTERFACTUAL: false
   IMMUNITY_WANING_MODE: ${epidemic.IMMUNITY_WANING_MODE}
-  MIXING: ${epidemic.MIXING}
-  STAGE_DURATIONS: ${epidemic.STAGE_DURATIONS}
   INCLUDE_WEEK_COUNT: true
   INFECTED_TO_RECOVERED_TIME: ${epidemic.INFECTED_TO_RECOVERED_TIME}
   INFECTED_VAR: 2

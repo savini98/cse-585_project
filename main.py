@@ -45,12 +45,6 @@ def r_t_daily_spec(r_t_daily):
     return {"start_day": burn_in, "values": [float(v) for v in r_t_daily]}
 
 
-def model_variant(epi):
-    """Suffix of the calibration folder for a non-default model structure ('' for the paper model)."""
-    mixing, durations = epi.get("MIXING", "network"), epi.get("STAGE_DURATIONS", "fixed")
-    return "" if (mixing, durations) == ("network", "fixed") else f"_{mixing}_{durations}"
-
-
 def export_run_settings(config_path=CONFIG_PATH):
     """Export config.yaml's `run_settings` and the R_t keys of `epidemic` as the
     environment variables abm_nets.py / transition.py read. Variables already set
@@ -74,7 +68,6 @@ def export_run_settings(config_path=CONFIG_PATH):
         "K_OVERRIDE": json.dumps(epi.get("K")),
         "R_T_DAILY_OVERRIDE": json.dumps(r_t_daily_spec(epi.get("R_T_DAILY"))),
         "HORIZON_DAYS": epi.get("HORIZON_DAYS") or "",
-        "MODEL_VARIANT": model_variant(epi),
     })
     for key, value in env.items():
         os.environ.setdefault(key, str(value))
