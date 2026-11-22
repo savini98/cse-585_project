@@ -46,9 +46,11 @@ class Runner(nn.Module):
         self.state_trajectory = []
         self.state_trajectory.append([to_cpu(self.state)])
 
-    def step(self, num_steps=None):
+    def step(self, num_steps=None, start_step=0):
         r"""
-        Execute a single episode of the simulation
+        Execute a single episode of the simulation.
+        start_step (runtime hook, default 0): absolute day of the first step, so a run can resume
+        from a checkpoint taken at the start of day start_step.
         """
 
         assert self.state is not None
@@ -57,10 +59,12 @@ class Runner(nn.Module):
         if not num_steps:
             num_steps = self.config["simulation_metadata"]["num_steps_per_episode"]
 
-        for time_step in range(num_steps):
+        for time_step in range(start_step, start_step + num_steps):
             self.state["current_step"] = time_step
 
-            self.state_trajectory.append([])  # track state after each substep
+            record = getattr(self, "record_trajectory", True)  # runtime hook: skip per-substep CPU copies
+            if record:
+                self.state_trajectory.append([])  # track state after each substep
 
             for substep in self.config["substeps"].keys():
                 observation_profile, action_profile = {}, {}
@@ -84,9 +88,10 @@ class Runner(nn.Module):
                 )
                 self.state = next_state
 
-                self.state_trajectory[-1].append(
-                    to_cpu(self.state)
-                )  # move state in state trajectory to cpu
+                if record:
+                    self.state_trajectory[-1].append(
+                        to_cpu(self.state)
+                    )  # move state in state trajectory to cpu
 
     def _set_parameters(self, params_dict):
         for param_name in params_dict:

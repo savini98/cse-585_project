@@ -1354,6 +1354,11 @@ class NewTransmission(SubstepTransitionMessagePassing):
             )
         school_intervention = curr_intervention.iloc[0]['school_intervention']
         occ_intervention = curr_intervention.iloc[0]['occ_intervention']
+        # Runtime hook (CSE 585): {t: (school, occ)} set by the regional agent replaces the observed
+        # closures on those days. CF 7 ("F") keeps it; CF 1-4 still override it.
+        _rs = self.config['simulation_metadata'].get('RUNTIME_SCHEDULE')
+        if _rs and t in _rs:
+            school_intervention, occ_intervention = _rs[t]
         num_vaccines = curr_intervention.iloc[0]['vaccines']
 
         # --- vaccine allocation ------------------------------------------------
