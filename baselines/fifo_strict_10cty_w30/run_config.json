@@ -1,0 +1,56 @@
+{
+  "cfg": {
+    "strategy": "fifo",
+    "mode": "strict",
+    "cycles": 4,
+    "period": 7,
+    "first_day": 42,
+    "forecast_days": 14,
+    "cf_iters": 5,
+    "epochs": 25,
+    "bootstrap_epochs": 100,
+    "seed": 42,
+    "burn_in": 14,
+    "cache_dir": "outputs/runtime/_cache",
+    "gov_tol": 50.0,
+    "n_worlds": 30
+  },
+  "spec": {
+    "gpus": [
+      0,
+      1
+    ],
+    "llm_ports": [
+      8000,
+      8001
+    ],
+    "llm_model": "Qwen/Qwen2.5-7B-Instruct",
+    "cpu_workers": 2,
+    "cpu_threads": 8,
+    "config_gpu": "/home/pkbiswas/cse-585_project/outputs/runtime/fifo_strict_baseline10_w30/config_cuda.yaml",
+    "config_cpu": "/home/pkbiswas/cse-585_project/outputs/runtime/fifo_strict_baseline10_w30/config_cpu.yaml",
+    "seed": 42,
+    "gov_tol": 50.0
+  },
+  "argv": [
+    "run_runtime.py",
+    "--strategy",
+    "fifo",
+    "--mode",
+    "strict",
+    "--counties",
+    "38093,26041,01031,13013,19169,17037,42013,37133,53035,34015",
+    "--gpus",
+    "0,1",
+    "--llm-ports",
+    "8000,8001",
+    "--cpu-workers",
+    "2",
+    "--cpu-threads",
+    "8",
+    "--tag",
+    "baseline10_w30",
+    "--world-iters",
+    "30"
+  ]
+}

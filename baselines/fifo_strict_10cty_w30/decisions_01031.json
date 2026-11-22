@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "All schools and workplaces in Coffee County must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 132.55696787834168,
+      "2": 101.85478624105454,
+      "3": 86.42007080316546,
+      "4": 56.53024260997773
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": false,
+    "work_closed": false,
+    "rule_cf": 1,
+    "agent_cf": 1,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Coffee County should keep schools and workplaces open for the week starting 2020-11-30, as this option meets the forecast criteria with the least number of closures.",
+    "cf_totals": {
+      "1": 23.07168405056,
+      "2": 17.55520477294922,
+      "3": 17.06756019592285,
+      "4": 11.627275383472444
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": false,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 3,
+    "consistent": false,
+    "fallback": false,
+    "directive": "Coffee County should close all workplaces for the week starting December 7, 2020, as this option limits the forecasted cases to 148 per 100k, which is within the acceptable range and involves the fewest closures compared to other options.",
+    "cf_totals": {
+      "1": 145.0032963216305,
+      "2": 111.1778301358223,
+      "3": 104.26879874467849,
+      "4": 70.99029754400254
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "All schools and workplaces in Coffee County must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 126.09366667568683,
+      "2": 90.0197588145733,
+      "3": 94.38619945645331,
+      "4": 58.99772123098373
+    }
+  }
+]

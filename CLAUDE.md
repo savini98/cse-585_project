@@ -126,24 +126,17 @@ Rules
 - [x] **P1.7c** True parameters for all 10 counties in `data/truth_params/<fips>.txt` (copied from COVID-ABM
       `results/<fips>/Nature/cft_poisson_lam25/calibration/`, same window and recipe; see README there).
 - [x] **P1.8 Baseline run**: **FIFO only** (user 2026-11-21; no Sequential run) on the **10-county set**, strict,
-      4 weekly cycles, 2 GPUs + 4×4 CPU → `outputs/runtime/fifo_strict_baseline10/`. Job 28212518.
+      4 weekly cycles, 30 worlds, **2 GPUs + 2 CPU workers × 8 threads** → `outputs/runtime/fifo_strict_baseline10_w30/`,
+      copied to `baselines/fifo_strict_10cty_w30/`. Job 28215373 (2026-11-22).
 
-### FIFO baseline scores (10 counties, 2× A100-80GB, 2026-11-21)
+### THE BASELINE: FIFO, 30 worlds, 2×8 CPU (job 28215373, 2026-11-22) — saved in `baselines/fifo_strict_10cty_w30/`
 
-| metric | value |
-|---|---|
-| mean cycle makespan | **133.4 s** (cycles 117.7 / 126.1 / 138.5 / 151.3 s) |
-| total (4 cycles) | 533.6 s; setup 492 s (preload 132, warm-up 24, bootstrap 336), untimed |
-| GPU / CPU utilisation | 0.94 / 0.02 |
-| stage spans per cycle | forecast 103→145 s, directives ~3 s, regional ~1 s (7 s in cycle 0), CPU sims 4–11 s |
-| GOV_FORECAST | 24.3 s mean (19.6 s 38093 … 30.9 s 34015); grows 20→28 s over cycles (window to day t) |
-| queue wait | forecast 44 s mean / 109 s max; others ≤ 8 s |
-| peak GPU mem (ABM worker) | 21.0 GB (all 10 counties cached) + vLLM 24 GB reserve |
-| LLM tokens | 21,774 prompt / 2,544 completion; 0 regional fallbacks |
-| decision consistency | 0.875 (35/40). 4 misses = tie between the two 1-closure options (prompt says "fewest closures" but not the tie-break by cases; LLM picks school-closed); 1 real government error (13013 c0). Regional agent never misread a directive. |
-
-Takeaways: the cycle is ~78–96 % forecasting and grows ~11 s/cycle (calibration window). CPU sims are
-<10 % of a cycle. FIFO already keeps both GPUs at 94 %; the 10 forecasts split 5/5 per GPU.
+Mean cycle **284.2 s** (274.7 / 283.5 / 279.4 / 299.1), total 1137 s, GPU util 0.44, CPU util 0.48.
+Forecast stage 109→145 s + CPU stage 145–163 s per cycle (stages strictly sequential). SIM tasks (8 threads)
+range 5.9 s (38093) to 65.4 s (34015); total SIM work 253–289 s/cycle, so 2 workers need ≥ 136 s/cycle on
+average (lower bound max(longest, total/2)); FIFO takes 156 s. Forecast 20.6–30.7 s per county; queue wait
+forecast 45 / 109 s, SIM 31 / 96 s (mean / max). Peak ABM GPU 21.0 GB, 0 fallbacks, decision consistency 0.875.
+All comparisons go against this run; tables + figures in `baselines/fifo_strict_10cty_w30/results/`.
 
 ## 3b. Phase 2 plan — proposed strategies and scaling
 
@@ -195,8 +188,14 @@ Confirmed 2026-11-21:
 - LLM serving: one vLLM per GPU under MPS, `--gpu-memory-utilization 0.30`, prefix caching **off** for the
   baselines (KV reuse is a Phase 2 strategy).
 - Baseline budget (deck slide 3): **2 GPUs + 2×8 CPU cores**, one sbatch job on lh2200 (within the GPU
-  limit; the ondemand GPU is not used for runs). The vLLM server stays resident on the GPUs, which forecasting also uses.
-  GPU/CPU workers are persistent processes (networks loaded and model compiled once, not per task).
+  limit; the ondemand GPU is not used for runs).
+- **CPU split is fixed at 2×8 for every run and every strategy (user 2026-11-22)**: exactly **2 CPU worker
+  processes, each with 8 torch threads** (`--cpu-workers 2 --cpu-threads 8`; these are the `run_runtime.py`
+  defaults and what `scripts/runtime_job.sbatch` passes; each worker calls `torch.set_num_threads(8)` in
+  `runtime/resources.py`). So at most 2 county SIM tasks run at once, one per worker. The sbatch job asks
+  for 18 cores (16 for the SIM workers + 2 for the GPU workers / orchestrator). Do not change the split
+  or try other splits without the user's instruction.
+- The vLLM server stays resident on the GPUs, which forecasting also uses. GPU/CPU workers are persistent processes (networks loaded and model compiled once, not per task).
 
 ## 6. Changes to model code (all default to the old behaviour)
 
@@ -231,11 +230,12 @@ Confirmed 2026-11-21:
   so forecast tasks are near-uniform and longest-first has little to reorder. Heterogeneity has to come from
   elsewhere (different epochs/horizons per county, LLM context length, more counties than GPUs, mixed GPUs).
 - Regional world simulation: **30 parallel worlds** per county (user 2026-11-21, `--world-iters 30`, default).
+  **Every run uses 30 worlds (user 2026-11-22); no 1-world runs.**
   World i continues its own trajectory with random stream i; reported cases = ensemble mean (sd kept);
   government CF forecasts start from world 0. Compact world checkpoint = disease_stage, infected_time,
   next_stage_time + daily_infected/daily_deaths (all other state tensors never change; verified). Chained ==
-  one-shot for every world. Cost per SIM task (7 days, 4 threads): 11 s 01031, 73 s 34015; checkpoints
-  19 MB / 108 MB, previous one deleted after each step. The FIFO baseline above used 1 world.
+  one-shot for every world. Cost per SIM task (7 days, 30 worlds, 8 threads): 12 s 01031, 65 s 34015; checkpoints
+  19 MB / 108 MB, previous one deleted after each step.
 
 ## 7. Environment and conventions
 

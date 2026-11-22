@@ -1,0 +1,426 @@
+[job] vLLM ready Sun Nov 22 09:51:52 EST 2026
+[runtime] fifo/strict counties=['38093', '26041', '01031', '13013', '19169', '17037', '42013', '37133', '53035', '34015'] gpus=[0, 1] cpu=2x8 -> outputs/runtime/fifo_strict_baseline10_w30
+/home/pkbiswas/cse-585_project/agent_torch/core/dataloader.py:111: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  setattr(self, key, torch.from_numpy(df.values).float())
+/home/pkbiswas/cse-585_project/agent_torch/core/dataloader.py:111: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  setattr(self, key, torch.from_numpy(df.values).float())
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/dataloader.py:111: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  setattr(self, key, torch.from_numpy(df.values).float())
+/home/pkbiswas/cse-585_project/agent_torch/core/dataloader.py:111: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  setattr(self, key, torch.from_numpy(df.values).float())
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/data/data.py:228: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  offset = offset + store.num_nodes
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:160: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  assert node_store.num_nodes is not None
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_index', 'edge_attr'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/.venv/lib/python3.11/site-packages/torch_geometric/utils/convert.py:161: UserWarning: Unable to accurately infer 'num_nodes' from the attribute set '{'edge_attr', 'edge_index'}'. Please explicitly set 'num_nodes' as an attribute of 'data' to suppress this warning
+  for i in range(node_store.num_nodes):
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+/home/pkbiswas/cse-585_project/agent_torch/core/substep.py:107: UserWarning: To copy construct from a tensor, it is recommended to use sourceTensor.detach().clone() or sourceTensor.detach().clone().requires_grad_(True), rather than torch.tensor(sourceTensor).
+  setattr(self, tensor_name, torch.tensor(value, requires_grad=True))
+[runtime] setup 147.1s {'preload_s': 147.05523109436035, 'warmup_s': 0.018339872360229492, 'bootstrap_s': 0.013859987258911133}
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+Registry:  Registry()
+ cycle   end_s  makespan_s  GOV_FORECAST_busy_s  GOV_DIRECTIVE_busy_s  REGIONAL_busy_s  SIM_busy_s
+     0  274.66      274.66               211.52                  5.36             1.52      288.58
+     1  558.18      283.52               230.06                  5.33             1.53      282.71
+     2  837.62      279.44               256.58                  5.59             1.54      265.30
+     3 1136.76      299.14               284.65                  5.51             1.55      253.17
+                n  mean_dur_s  total_dur_s  mean_wait_s  max_wait_s
+kind                                                               
+GOV_DIRECTIVE  40       0.545       21.793        1.113       2.412
+GOV_FORECAST   40      24.570      982.814       45.211     109.249
+REGIONAL       40       0.153        6.130        1.365       2.381
+SIM            40      27.244     1089.756       31.002      95.990
+[runtime] total 1136.8s, mean cycle 284.2s, util {'gpu': 0.4445635888161515, 'cpu': 0.4793195032749752} -> outputs/runtime/fifo_strict_baseline10_w30
+                       run strategy   mode  total_s  mean_cycle_s  gpu_util  cpu_util  peak_gpu_gb  fallbacks
+fifo_strict_baseline10_w30     fifo strict   1136.8         284.2     0.445     0.479        20.98          0
+-> outputs/runtime/comparison_baseline10_w30.csv

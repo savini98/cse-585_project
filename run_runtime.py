@@ -3,7 +3,7 @@
 strategy, and aggregate its metrics.
 
   .venv/bin/python run_runtime.py --strategy fifo --counties 01031,13013,17037 --gpus 0 \
-      --llm-ports 8000 --cpu-workers 2 --cpu-threads 4 --tag smoke
+      --llm-ports 8000 --cpu-workers 2 --cpu-threads 8 --tag smoke
 
 vLLM servers (one per GPU, port 8000+i) must already be running; see scripts/runtime_job.sbatch.
 Output: outputs/runtime/<strategy>_<mode>_<tag>/
@@ -74,8 +74,8 @@ def main():
     ap.add_argument("--gpus", default="0")
     ap.add_argument("--llm-ports", default="8000")
     ap.add_argument("--llm-model", default="Qwen/Qwen2.5-7B-Instruct")
-    ap.add_argument("--cpu-workers", type=int, default=4)
-    ap.add_argument("--cpu-threads", type=int, default=4)
+    ap.add_argument("--cpu-workers", type=int, default=2)
+    ap.add_argument("--cpu-threads", type=int, default=8)
     ap.add_argument("--gov-tol", type=float, default=50.0, help="cases per 100k tolerance in the policy rule")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--tag", default="run")

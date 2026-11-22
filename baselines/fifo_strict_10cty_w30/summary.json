@@ -1,0 +1,93 @@
+{
+  "strategy": "fifo",
+  "mode": "strict",
+  "counties": [
+    "38093",
+    "26041",
+    "01031",
+    "13013",
+    "19169",
+    "17037",
+    "42013",
+    "37133",
+    "53035",
+    "34015"
+  ],
+  "n_worlds": 30,
+  "cycles": 4,
+  "period": 7,
+  "gpus": 2,
+  "cpu_workers": 2,
+  "total_s": 1136.7742757797241,
+  "mean_cycle_makespan_s": 284.18937462568283,
+  "cycle_makespans_s": [
+    274.66,
+    283.52,
+    279.44,
+    299.14
+  ],
+  "utilization": {
+    "gpu": 0.4445635888161515,
+    "cpu": 0.4793195032749752
+  },
+  "peak_gpu_mem_gb_abm": 20.981215232,
+  "llm_prompt_tokens": 21758,
+  "llm_completion_tokens": 2522,
+  "regional_fallbacks": 0,
+  "decision_consistency": 0.875,
+  "by_kind": [
+    {
+      "kind": "GOV_DIRECTIVE",
+      "n": 40,
+      "mean_dur_s": 0.545,
+      "total_dur_s": 21.793,
+      "mean_wait_s": 1.113,
+      "max_wait_s": 2.412
+    },
+    {
+      "kind": "GOV_FORECAST",
+      "n": 40,
+      "mean_dur_s": 24.57,
+      "total_dur_s": 982.814,
+      "mean_wait_s": 45.211,
+      "max_wait_s": 109.249
+    },
+    {
+      "kind": "REGIONAL",
+      "n": 40,
+      "mean_dur_s": 0.153,
+      "total_dur_s": 6.13,
+      "mean_wait_s": 1.365,
+      "max_wait_s": 2.381
+    },
+    {
+      "kind": "SIM",
+      "n": 40,
+      "mean_dur_s": 27.244,
+      "total_dur_s": 1089.756,
+      "mean_wait_s": 31.002,
+      "max_wait_s": 95.99
+    }
+  ],
+  "setup": {
+    "preload_s": 147.05523109436035,
+    "warmup_s": 0.018339872360229492,
+    "bootstrap_s": 0.013859987258911133
+  },
+  "config": {
+    "strategy": "fifo",
+    "mode": "strict",
+    "cycles": 4,
+    "period": 7,
+    "first_day": 42,
+    "forecast_days": 14,
+    "cf_iters": 5,
+    "epochs": 25,
+    "bootstrap_epochs": 100,
+    "seed": 42,
+    "burn_in": 14,
+    "cache_dir": "outputs/runtime/_cache",
+    "gov_tol": 50.0,
+    "n_worlds": 30
+  }
+}

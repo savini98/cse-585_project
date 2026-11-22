@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Given the forecast, all schools and workplaces in Blair County must remain closed for the next 7 days to keep the number of cases within acceptable limits. This option minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 2248.713173389435,
+      "2": 1799.9246529340744,
+      "3": 1552.48577439785,
+      "4": 1109.650611281395
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Given the forecast, all closures are necessary to keep the number of cases within the acceptable range. Therefore, both schools and workplaces in Blair County should remain closed for the upcoming week.",
+    "cf_totals": {
+      "1": 3057.0947026491162,
+      "2": 2408.161425876617,
+      "3": 2279.162151646614,
+      "4": 1630.2726182699207
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Blair County should close both schools and workplaces for the next week to limit the forecasted cases to 326 per 100k, which is within the acceptable range of 50.0 cases per 100k of the best option.",
+    "cf_totals": {
+      "1": 690.8289384841919,
+      "2": 531.7444857358932,
+      "3": 543.6287954449654,
+      "4": 387.5652943253517
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Blair County should close all workplaces for the upcoming week to limit new cases, as this option, while having the most closures, remains within the acceptable range and aligns with the goal of minimizing forecasted cases.",
+    "cf_totals": {
+      "1": 462.1535194605588,
+      "2": 354.7734493374824,
+      "3": 353.2664567738771,
+      "4": 248.3523744821549
+    }
+  }
+]

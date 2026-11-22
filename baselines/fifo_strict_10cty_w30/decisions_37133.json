@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "All schools and workplaces in Onslow County must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 478.11924977600574,
+      "2": 314.6989173591137,
+      "3": 366.56694485247135,
+      "4": 208.23096919059753
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Onslow County should close schools but keep workplaces open for the week starting November 30, 2020, as this option limits closures while remaining within the acceptable range of cases per 100k.",
+    "cf_totals": {
+      "1": 251.8434583246708,
+      "2": 160.5621441632509,
+      "3": 203.09853611290455,
+      "4": 114.01408650577066
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Onslow County, for the week starting December 7, 2020, schools must remain closed while workplaces can remain open. This option limits closures to one while keeping case forecasts within an acceptable range.",
+    "cf_totals": {
+      "1": 289.3821550011634,
+      "2": 194.10319125652313,
+      "3": 225.1537930846214,
+      "4": 132.71104035377502
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Onslow County, for the week starting December 14, 2020, all schools and workplaces must remain closed due to the forecasted case rate being within the acceptable range of 50.0 cases per 100k. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 355.41206054389477,
+      "2": 255.0280594110489,
+      "3": 253.78303141891953,
+      "4": 156.64189389348033
+    }
+  }
+]

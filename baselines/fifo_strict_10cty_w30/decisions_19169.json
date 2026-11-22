@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Story County, all schools and workplaces must remain closed for the upcoming week to limit the forecasted cases to within acceptable limits. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 1273.5996150970457,
+      "2": 919.7777220278979,
+      "3": 1008.6201396226883,
+      "4": 662.5813553124666
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Story County, IA, for the week starting 2020-11-30, we must close schools while keeping workplaces open to limit the forecasted cases to 115 per 100k, which is within the acceptable range.",
+    "cf_totals": {
+      "1": 135.07294465601444,
+      "2": 97.62203578650951,
+      "3": 115.69834113419057,
+      "4": 78.84664680659773
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": false,
+    "work_closed": false,
+    "rule_cf": 1,
+    "agent_cf": 1,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Story County should keep schools and workplaces open for the week starting December 7th, as this option (87 cases per 100k) is within the acceptable range and involves the fewest closures compared to other viable options.",
+    "cf_totals": {
+      "1": 74.04053056240082,
+      "2": 53.99987812042237,
+      "3": 61.82253488302232,
+      "4": 42.357462537288676
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Story County, IA, for the week starting December 14, 2020, schools should remain closed while workplaces remain open. This option limits closures to one while keeping case forecasts within the acceptable range.",
+    "cf_totals": {
+      "1": 142.38505398631096,
+      "2": 98.84955553710459,
+      "3": 113.37297002375125,
+      "4": 72.02640725076199
+    }
+  }
+]

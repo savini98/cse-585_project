@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "All schools and workplaces in DeKalb County must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 1058.2838035821912,
+      "2": 774.0410660028456,
+      "3": 835.5911032438278,
+      "4": 555.4756276369095
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": false,
+    "work_closed": false,
+    "rule_cf": 1,
+    "agent_cf": 1,
+    "consistent": true,
+    "fallback": false,
+    "directive": "DeKalb County should keep schools and workplaces open for the week starting November 30, as this option (88 cases per 100k) is within the acceptable range and requires no closures.",
+    "cf_totals": {
+      "1": 81.8222228884697,
+      "2": 59.37626725435257,
+      "3": 70.26351496577263,
+      "4": 47.91348221898079
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "DeKalb County should close schools while keeping workplaces open for the week starting December 7, 2020, as this option limits the forecasted cases to 154 per 100k, which is within the acceptable range of 50 cases per 100k of the best option.",
+    "cf_totals": {
+      "1": 209.87785858511924,
+      "2": 143.94107044637204,
+      "3": 177.69787413477897,
+      "4": 112.79084549844265
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "DeKalb County should close all workplaces for the week starting December 14, 2020, as this option limits the forecasted cases to 125 per 100k, which is within the acceptable range and involves the fewest closures.",
+    "cf_totals": {
+      "1": 231.023813483119,
+      "2": 165.73112090528014,
+      "3": 180.6040310293436,
+      "4": 116.82331479191782
+    }
+  }
+]

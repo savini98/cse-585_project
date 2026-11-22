@@ -1,5 +1,5 @@
 #!/bin/bash
-# Baseline runtime job: 2 GPUs + 16 cores on lh2200. One vLLM server per GPU, then each strategy in turn
+# Baseline runtime job on lh2200: 2 GPUs + 2 CPU workers x 8 threads (16 cores; budget fixed by the deck). One vLLM server per GPU, then each strategy in turn
 # on the same hardware, model and inputs.
 #   COUNTIES=01031,13013,17037 STRATEGIES="sequential fifo" TAG=smoke3 sbatch scripts/runtime_job.sbatch
 #SBATCH --job-name=cse585_runtime
@@ -41,6 +41,6 @@ echo "[job] vLLM ready $(date)"
 
 for s in $STRATEGIES; do
   .venv/bin/python run_runtime.py --strategy "$s" --mode "$MODE" --counties "$COUNTIES" \
-      --gpus 0,1 --llm-ports 8000,8001 --cpu-workers 4 --cpu-threads 4 --tag "$TAG" $EXTRA
+      --gpus 0,1 --llm-ports 8000,8001 --cpu-workers 2 --cpu-threads 8 --tag "$TAG" $EXTRA
 done
 .venv/bin/python scripts/compare_runs.py outputs/runtime/*_${MODE}_${TAG}
