@@ -99,7 +99,7 @@ runtime/
     cycleplan.py     whole-cycle plan (pipelined mode): one MILP plans week k's SIMs + week k+1's forecasts
                      (min time to the next barrier), solved in a background process as soon as week k's last
                      forecasts have started (limit min(--plan-time-limit 20 s, time to barrier - 2 s));
-                     re-solve on a > 20 % surprise; LRCF until a plan is ready. plan_solves.csv
+                     one plan per week, no re-solve; LRCF until a plan is ready. plan_solves.csv
   profiler.py        EMA wall time per simulated day per (county, stage): GPU calib s/epoch-day, GPU CF s/run-day,
                      CPU SIM s/world-day, + per-task overhead (LLM tasks: per-task EMA). Orchestrator sets
                      Task.est_time for ready tasks; writes profile.json + profile_history.csv; summary has
@@ -155,7 +155,7 @@ Expected benefits (analysis 2026-11-21), to be tested, not assumed:
 - Within a strict stage the problem is P||Cmax. FIFO (list scheduling) ≤ 2× optimal, longest-first ≤ 4/3×.
   Gains are largest when task times differ a lot (county size) and #tasks/GPU is moderate. Expect ~5–20 %
   per stage. Near zero for 3 counties on 2 GPUs, and shrinking when #counties ≫ #GPUs.
-- MILP over greedy is small on plain makespan. Its value is extra constraints: GPU memory (forecasting +
+- MILP over LRCF is small on plain makespan. Its value is extra constraints: GPU memory (forecasting +
   vLLM on 80 GB), tasks that need GPU and CPU together. Formulate it with those.
 - Strict barriers cap utilisation at ~50 %. **Pipelining across cycles is the main lever** (up to ~2× when
   GPU and CPU work are comparable). Profiling + scheduling decide the order in which pipelined tasks run.
@@ -164,10 +164,23 @@ Expected benefits (analysis 2026-11-21), to be tested, not assumed:
 - KV/context management mainly shows up in **peak GPU memory / regions supported**, not in makespan at
   this scale. It shows up in runtime only with many regions and long histories.
 
+Replay findings (2026-11-26/27; the FIFO baseline's measured task times replayed through the real
+orchestrator loop on a simulated clock; details and tables in `CLAUDE_david.md` §6):
+- Pipelined mode, warm profile, 4 weeks: FIFO 837 s, LRCF 835 s, step-by-step MILP (`milp`) 830–837 s,
+  whole-cycle plan (`cycleplan`) **753 s (10 % faster than LRCF)**. Only planning a week's simulations
+  and the next forecasts together helps: the plan starts short simulations first so their counties'
+  forecasts use the GPUs while the big simulations run. Balancing one step at a time (LRCF or MILP) is
+  already within 1–2 % of the best for that step.
+- The plan must be ready at the barrier (solved at the barrier: only 1 % gain), hence the early
+  background solve. Estimate errors are not the limit (perfect estimates give about the same).
+- Strict mode: LRCF 5–8 % faster than FIFO; the plan adds nothing (no overlap to exploit).
+
 Experiments (10 → 20 → 30 counties; 4 → more cycles):
-- [ ] Sequential, FIFO (strict) — Phase 1 baselines
-- [ ] LRCF greedy with profiled times (strict)
-- [ ] LRCF greedy + pipelining across cycles
+- [x] FIFO (strict) — Phase 1 baseline (job 28215373); Sequential not run (user 2026-11-21)
+- [ ] FIFO (pipelined), real run — the fair baseline for the pipelined strategies
+- [~] LRCF with profiled times — code + replay done, real run pending
+- [~] Step-by-step MILP (`milp`, `--milp-gpu`) — code + replay done (no gain over LRCF), real run pending
+- [~] Whole-cycle plan (`cycleplan`, pipelined) — code + replay + real-time solver check done, real run pending
 - [ ] MILP with memory/multi-resource constraints
 - [ ] + KV-cache / context management (peak GPU memory, regions supported, decision consistency)
 - [ ] Correctness: identical epi outputs across all strategies for the same seed
@@ -206,6 +219,8 @@ Confirmed 2026-11-21:
   `runtime/resources.py`). So at most 2 county SIM tasks run at once, one per worker. The sbatch job asks
   for 18 cores (16 for the SIM workers + 2 for the GPU workers / orchestrator). Do not change the split
   or try other splits without the user's instruction.
+- **Runs use pipelined mode (user 2026-11-27).** Strict mode is kept only as the reference the Phase 1
+  baseline was measured in; new strategies are tested and reported in pipelined mode.
 - The vLLM server stays resident on the GPUs, which forecasting also uses. GPU/CPU workers are persistent processes (networks loaded and model compiled once, not per task).
 
 ## 6. Changes to model code (all default to the old behaviour)

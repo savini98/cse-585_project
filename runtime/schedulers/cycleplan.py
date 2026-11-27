@@ -16,10 +16,12 @@ When the plan is solved
   solve runs in a separate process while the last forecasts finish, so the plan is usually ready at
   the barrier. Time limit = min(plan_time_limit, estimated time until the barrier - margin), at
   least min_time_limit.
-- At the barrier, only if no early plan was possible (e.g. missing estimates): solve then, with
-  resolve_time_limit.
-- Re-solve, with resolve_time_limit, from the live state, when a simulation of week k or a forecast
-  of week k+1 finishes more than `surprise` (20 %) away from its estimate.
+- Late, only if no early plan was possible: no estimates yet (cold start, week 0: no simulation has
+  run when its last forecasts start), or the early solve found no assignment. Then a solve from the
+  live state is tried at every event after the barrier until one succeeds, with late_time_limit.
+There is no re-solve: one plan per week. When a task finishes, only its own county's estimate
+changes (used again next week); a worker freed early or late just takes the next task in the planned
+order. (In the replay, re-solving on a >20 % surprise changed nothing.)
 The main loop never waits for a solve: until a plan is ready, and for every task no plan covers (the
 forecasts of week 0), the LRCF rule decides (runtime/schedulers/lrcf.py). A solve that finds no
 assignment leaves the decisions to LRCF.
@@ -62,9 +64,8 @@ class CyclePlanScheduler(LRCFScheduler):
     plan_time_limit = 20.0     # s, most an early solve may take (--plan-time-limit)
     min_time_limit = 1.0       # s, least an early solve gets
     margin = 2.0               # s, an early solve should end this long before the estimated barrier
-    resolve_time_limit = 2.0   # s, barrier solves and re-solves (--plan-resolve-limit)
+    late_time_limit = 2.0      # s, a late solve (after the barrier, no early plan; --plan-late-limit)
     mip_rel_gap = 0.01         # stop once proven within 1 % (rarely reached; --milp-gap)
-    surprise = 0.2             # re-solve when a planned task's time is off its estimate by > 20 %
     background = True          # solve in a separate process; False = solve inline (replay tests)
     charge_solve = True        # inline only: a plan is usable `solve time` after its solve started
     clock = staticmethod(time.time)
@@ -76,7 +77,7 @@ class CyclePlanScheduler(LRCFScheduler):
         self.plan = {}             # tid -> planned start (only the order is used)
         self.solved = set()        # weeks with a plan solved or being solved
         self.jobs = []             # solves in flight: dict(week, early, future | result, usable_at, log)
-        self.need_resolve = False
+        self.no_estimate = set()   # weeks whose "no estimate" was already logged
         self.solves = []
         self._pool = None
         self.broken = False        # the solver process failed: no more solves, LRCF decides
@@ -184,9 +185,11 @@ class CyclePlanScheduler(LRCFScheduler):
         prob = self.build(k, now, early)
         log = {"time": now, "week": k, "early": early}
         if prob is None:
-            self.solves.append({**log, "status": "no_estimate"})
+            if k not in self.no_estimate:          # log once per week; it is retried at every event
+                self.no_estimate.add(k)
+                self.solves.append({**log, "status": "no_estimate"})
             return
-        limit = self.early_limit(k, now) if early else self.resolve_time_limit
+        limit = self.early_limit(k, now) if early else self.late_time_limit
         log.update({"n_ops": len(prob["ops"]), "time_limit": limit})
         self.solved.add(k)
         job = {"week": k, "early": early, "ops": prob["ops"], "log": log}
@@ -241,8 +244,7 @@ class CyclePlanScheduler(LRCFScheduler):
         self.collect(now)
         kb = self.barrier_cycle()
         busy_week = {j["week"] for j in self.jobs}
-        if kb is not None and ((kb not in self.solved) or self.need_resolve) and kb not in busy_week:
-            self.need_resolve = False
+        if kb is not None and kb not in self.solved and kb not in busy_week:
             self.start(kb, now, early=False)
             self.collect(now)
 
@@ -278,15 +280,6 @@ class CyclePlanScheduler(LRCFScheduler):
     def on_complete(self, task, result):
         super().on_complete(task, result)
         self.running.pop(result["wid"], None)
-        # surprises count only for tasks the plan in use schedules: the barrier week's simulations
-        # and the next week's forecasts
-        kb = self.barrier_cycle()
-        planned = kb is not None and ((task.kind == SIM and task.cycle == kb) or
-                                      (task.kind == GOV_FORECAST and task.cycle == kb + 1))
-        if planned and task.est_time:
-            actual = result["end"] - result["start"]
-            if abs(actual - task.est_time) > self.surprise * task.est_time:
-                self.need_resolve = True
 
     def save(self, outdir):
         pd.DataFrame(self.solves).to_csv(os.path.join(outdir, "plan_solves.csv"), index=False)

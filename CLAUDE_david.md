@@ -252,10 +252,14 @@ anyway. Only the planned **order** is used: a free worker takes the ready task p
   min(`--plan-time-limit`, estimated time until the barrier − 2 s), at least 1 s. The plan only uses
   estimates for those last forecasts' finish times, which barely matter: the plan decides the order
   after the barrier, not when the barrier happens.
-- **At the barrier**, only if no early plan was possible (for example no estimates yet): solved then,
-  with `--plan-resolve-limit`.
-- **Re-solve** (with `--plan-resolve-limit`) when a planned simulation or forecast finishes more than
-  `--plan-surprise` (20 %) away from its estimate.
+- **Late**, only if no early plan was possible: with a cold start no simulation has run when week 0's
+  last forecasts start, so there are no simulation estimates yet (rarer: the early solve found no
+  plan). Then a solve is tried at every task finish after the barrier until one works (cold start: once
+  the first simulations have finished), with `--plan-late-limit`.
+- **No re-solve.** One plan per week. When a task finishes, only its own county's estimate changes, and
+  that is used next week; a worker freed early or late simply takes the next task in the planned order.
+  An earlier version re-solved when a task was more than 20 % off its estimate; in the replay that
+  changed nothing (warm: never triggered; cold: 8 re-solves, same total time), so it was removed.
 
 The main loop never waits for the solver. Until a plan is ready, for week 0's forecasts (no plan covers
 them), and if the solver finds nothing or its process fails, LRCF decides.
@@ -279,8 +283,7 @@ before that). Use `--profile-init` to plan from week 0.
 | `--milp-gap` | `0.01` | `milp` only: stop a solve once its assignment is proven within this relative gap of optimal |
 | `--milp-gpu` | off | `milp` only: also solve for the GPUs when every ready GPU task is a forecast |
 | `--plan-time-limit` | `20.0` | `cycleplan` only: most seconds an early solve may take; the actual limit is min(this, estimated time until the barrier − 2 s), at least 1 s |
-| `--plan-resolve-limit` | `2.0` | `cycleplan` only: seconds per solve at the barrier and per re-solve |
-| `--plan-surprise` | `0.2` | `cycleplan` only: re-solve when a planned task's time is off its estimate by more than this fraction |
+| `--plan-late-limit` | `2.0` | `cycleplan` only: seconds per late solve (after the barrier, when no early plan was possible, e.g. no estimates yet) |
 
 `cycleplan` also uses `--milp-gap` (stop early once proven within this gap; rarely reached).
 
@@ -406,6 +409,15 @@ What this shows:
   brings it to 753 s.
 - In strict mode the plan gains nothing (±2 %): each step waits for every county, so there is nothing
   to overlap.
+- **Real-time check of the background solver.** The same replay run in real time (each task really
+  takes its baseline time) with the real solver process: 752.6 s, the same as above. The main loop's
+  longest scheduling decision took 9 ms (it never waits for the solver), each week's plan was ready
+  6–14 s before its barrier, and the solver process was shut down at the end.
+- **Cold-start numbers are pessimistic.** The replay gives every county the same size, so a simulation
+  not yet measured is guessed as the plain average of the measured ones instead of being scaled by
+  county size (e.g. the smallest county was guessed at 70 s and took 6 s). The real program passes the
+  true sizes. Warm-start numbers are not affected.
+- Removing the re-solve rule left both totals unchanged (752.6 s warm, 778.7 s cold).
 
 ### Time limit and fallback checks
 - **Time limit forced to almost zero:** the solver found no assignment in any of the 28 decisions, all

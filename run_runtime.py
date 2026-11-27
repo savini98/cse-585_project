@@ -92,11 +92,9 @@ def main():
     ap.add_argument("--plan-time-limit", type=float, default=20.0,
                     help="cycleplan strategy: most seconds an early (before-the-barrier) solve may take; "
                          "the actual limit is min(this, estimated time until the barrier - 2 s)")
-    ap.add_argument("--plan-resolve-limit", type=float, default=2.0,
-                    help="cycleplan strategy: seconds per solve at the barrier and per re-solve")
-    ap.add_argument("--plan-surprise", type=float, default=0.2,
-                    help="cycleplan strategy: re-solve when a planned task's time is off its estimate by "
-                         "more than this fraction")
+    ap.add_argument("--plan-late-limit", type=float, default=2.0,
+                    help="cycleplan strategy: seconds per late solve (after the barrier, when no early "
+                         "plan was possible, e.g. no estimates yet)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--tag", default="run")
     a = ap.parse_args()
@@ -111,8 +109,7 @@ def main():
            "cache_dir": os.path.join("outputs", "runtime", "_cache"), "gov_tol": a.gov_tol,
            "n_worlds": a.world_iters, "profile_alpha": a.profile_alpha, "profile_init": a.profile_init,
            "milp_time_limit": a.milp_time_limit, "milp_gap": a.milp_gap, "milp_gpu": a.milp_gpu,
-           "plan_time_limit": a.plan_time_limit, "plan_resolve_limit": a.plan_resolve_limit,
-           "plan_surprise": a.plan_surprise}
+           "plan_time_limit": a.plan_time_limit, "plan_late_limit": a.plan_late_limit}
     spec = {"gpus": [int(g) for g in a.gpus.split(",")], "llm_ports": [int(p) for p in a.llm_ports.split(",")],
             "llm_model": a.llm_model, "cpu_workers": a.cpu_workers, "cpu_threads": a.cpu_threads,
             "config_gpu": cfgfiles["cuda"], "config_cpu": cfgfiles["cpu"], "seed": a.seed, "gov_tol": a.gov_tol}
@@ -141,8 +138,7 @@ def main():
             sched.mip_rel_gap = a.milp_gap
         if hasattr(sched, "plan_time_limit"):
             sched.plan_time_limit = a.plan_time_limit
-            sched.resolve_time_limit = a.plan_resolve_limit
-            sched.surprise = a.plan_surprise
+            sched.late_time_limit = a.plan_late_limit
             sched.mip_rel_gap = a.milp_gap
         orch = Orchestrator(cfg, sched, pool, counties, outdir, NAMES, profiler=prof)
         t0 = time.time()
