@@ -29,6 +29,11 @@ def summarize(trace, pool_sizes, total_s, setup, counties, outdir, cfg):
     by_kind = tr.groupby("kind").agg(n=("dur", "size"), mean_dur_s=("dur", "mean"),
                                      total_dur_s=("dur", "sum"), mean_wait_s=("wait", "mean"),
                                      max_wait_s=("wait", "max")).round(3)
+    # profiler accuracy: estimate made when the task was dispatched vs its measured duration
+    est = tr[tr["est_s"].notna()] if "est_s" in tr else tr.iloc[:0]
+    est_err = {kind: {"n": int(len(g)), "mape": float(((g["est_s"] - g["dur"]).abs() / g["dur"]).mean()),
+                      "mean_abs_err_s": float((g["est_s"] - g["dur"]).abs().mean())}
+               for kind, g in est.groupby("kind")}
     summary = {
         "strategy": cfg["strategy"], "mode": cfg["mode"], "counties": list(counties), "n_worlds": cfg["n_worlds"],
         "cycles": cfg["cycles"], "period": cfg["period"], "gpus": pool_sizes["gpu"], "cpu_workers": pool_sizes["cpu"],
@@ -41,6 +46,7 @@ def summarize(trace, pool_sizes, total_s, setup, counties, outdir, cfg):
         "regional_fallbacks": int(tr.get("fallback", pd.Series(dtype=float)).fillna(False).astype(bool).sum()),
         "decision_consistency": float(np.mean([d["consistent"] for c in counties.values() for d in c.decisions])),
         "by_kind": by_kind.reset_index().to_dict(orient="records"),
+        "estimate_error": est_err,
         "setup": setup, "config": cfg,
     }
     json.dump(summary, open(os.path.join(outdir, "summary.json"), "w"), indent=2, default=str)

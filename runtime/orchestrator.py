@@ -15,15 +15,19 @@ import time
 import numpy as np
 import pandas as pd
 
+from .profiler import Profiler
 from .tasks import GOV_DIRECTIVE, GOV_FORECAST, REGIONAL, SIM, Task, tid
 
 DAY0 = dt.date(2020, 10, 12)          # simulation day 0 (start of the 14-day burn-in)
 
 
 class Orchestrator:
-    def __init__(self, cfg, scheduler, pool, counties, outdir, names):
+    def __init__(self, cfg, scheduler, pool, counties, outdir, names, profiler=None):
         self.cfg = cfg
         self.sched = scheduler
+        # every strategy is profiled the same way; the profiler only observes
+        self.profiler = profiler or Profiler(cfg, n_agents={f: c.n_agents for f, c in counties.items()})
+        self.sched.profiler = self.profiler
         self.pool = pool
         self.counties = counties          # fips -> CountyState
         self.out = outdir
@@ -218,6 +222,7 @@ class Orchestrator:
     # ---------------------------------------------------------------------------------------------
     def run(self):
         self.build_dag()
+        self.sched.tasks = self.tasks
         t_start = time.time()
         running = 0
         trace_f = open(os.path.join(self.out, "trace.jsonl"), "w")
@@ -228,6 +233,7 @@ class Orchestrator:
                 if not t.dispatched and all(self.tasks[d].done for d in t.deps):
                     if t.ready_time is None:
                         t.ready_time = now
+                    t.est_time = self.profiler.predict(t)
                     ready.append(t)
             free = {"gpu": self.pool.free("gpu"), "cpu": self.pool.free("cpu")}
             for task, w in self.sched.assign(ready, free, running):
@@ -242,12 +248,15 @@ class Orchestrator:
             task = self.tasks[r["tid"]]
             task.done = True
             self._apply(task, r["out"])
+            self.profiler.observe(task, r)
             self.sched.on_complete(task, r)
             rec = {"tid": task.tid, "kind": task.kind, "county": task.county, "cycle": task.cycle,
                    "worker": r["wid"], "resource": task.resource,
                    "ready": task.ready_time - t_start, "dispatch": task.dispatch_time - t_start,
                    "start": r["start"] - t_start, "end": r["end"] - t_start,
-                   "peak_gpu_bytes": r["peak_gpu_bytes"]}
+                   "peak_gpu_bytes": r["peak_gpu_bytes"], "est_s": task.est_time,
+                   "priority_s": getattr(task, "priority", None),
+                   "assigned_by": getattr(task, "assigned_by", self.sched.name)}
             rec.update({k: v for k, v in (r["out"] or {}).items()
                         if k in ("calib_s", "cf_s", "sim_s", "llm_s", "prompt_tokens", "completion_tokens",
                                  "loss_first", "loss_last", "fallback", "attempts")})
@@ -255,4 +264,6 @@ class Orchestrator:
             trace_f.write(json.dumps(rec) + "\n")
             trace_f.flush()
         trace_f.close()
+        self.profiler.save(self.out)
+        self.sched.save(self.out)
         return time.time() - t_start

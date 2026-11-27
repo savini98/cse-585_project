@@ -73,7 +73,7 @@ Later: **20 and 30 counties** (more from the ~150 COVID-ABM counties with P0 net
 regenerated from `~/COVID-ABM/epi-diff-abm-dev/data/networks/covid_output_p0/*/P0_BUILD.txt`). Above
 ~30 counties, symlink networks from Turbo instead of copying (home quota 80 GB).
 
-## 2. Code layout (built 2026-11-21; lrcf/milp/profiler later)
+## 2. Code layout (built 2026-11-21; profiler, lrcf, milp 2026-11-26; cycleplan 2026-11-27)
 
 ```
 runtime/
@@ -84,15 +84,26 @@ runtime/
   gov_agent.py       GovernmentAgent — calls forecaster, turns CF outcomes into an NL directive
   regional_agent.py  RegionalAgent — LLM prompt -> JSON params (schema-validated, retry once, fallback = keep)
   llm_client.py      thin client to a local vLLM OpenAI-compatible server (one resident model)
-  tasks.py           Task(kind ∈ {GOV, REGIONAL, SIM}, county, cycle, deps, est_time), TaskResult
+  tasks.py           Task(kind ∈ {GOV, REGIONAL, SIM}, county, cycle, deps, est_time)
   resources.py       ResourcePool(n_gpu, n_cpu_workers); GPU/CPU worker processes
   schedulers/
     base.py          Scheduler.pick(ready_tasks, free_resources) -> assignments
     sequential.py    baseline 0: one task at a time, county order
     fifo.py          baseline 1: FIFO by ready time per resource type
-    lrcf.py          (later) longest-remaining-chain-first greedy using profiled times
-    milp.py          (later) MILP load balancing
-  profiler.py        moving-average wall time per (kind, county)
+    lrcf.py          lrcf: ready task with the longest remaining chain (est + longest dependent chain, profiled)
+                     -> the worker freed first; lpt: same by own est only. No estimates -> FIFO order
+    milp.py          rolling min-makespan MILP (HiGHS via scipy) for the CPU slots, re-solved with current
+                     estimates whenever ready SIMs > free CPU workers; stops at --milp-gap (1 %) or
+                     --milp-time-limit (10 s); uses the best assignment found unless the LRCF plan is predicted
+                     faster (then LRCF); --milp-gpu: also when only forecasts are ready. milp_solves.csv
+    cycleplan.py     whole-cycle plan (pipelined mode): one MILP plans week k's SIMs + week k+1's forecasts
+                     (min time to the next barrier), solved in a background process as soon as week k's last
+                     forecasts have started (limit min(--plan-time-limit 20 s, time to barrier - 2 s));
+                     re-solve on a > 20 % surprise; LRCF until a plan is ready. plan_solves.csv
+  profiler.py        EMA wall time per simulated day per (county, stage): GPU calib s/epoch-day, GPU CF s/run-day,
+                     CPU SIM s/world-day, + per-task overhead (LLM tasks: per-task EMA). Orchestrator sets
+                     Task.est_time for ready tasks; writes profile.json + profile_history.csv; summary has
+                     estimate_error. --profile-alpha (0.5), --profile-init <earlier profile.json> to warm-start
   orchestrator.py    cycle loop: build task DAG, dispatch via scheduler, barrier, event trace
   metrics.py         aggregate the trace -> per-cycle makespan, queue wait, utilisation, peak GPU mem
 run_runtime.py       CLI: --strategy {sequential,fifo,...} --counties ... --cycles --period --gpus --cpus

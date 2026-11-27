@@ -21,6 +21,7 @@ class Task:
     build: Callable[[], dict] = field(repr=False, default=None)   # -> payload sent to the worker
     order: int = 0                       # creation order (deterministic tie-break)
     ready_time: Optional[float] = None
+    est_time: Optional[float] = None     # profiler estimate (s), refreshed while ready; fixed at dispatch
     dispatched: bool = False
     done: bool = False
 

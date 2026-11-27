@@ -26,6 +26,7 @@ sys.path.insert(0, REPO)
 from runtime.county import CountyState                     # noqa: E402
 from runtime.metrics import summarize                      # noqa: E402
 from runtime.orchestrator import Orchestrator              # noqa: E402
+from runtime.profiler import Profiler                      # noqa: E402
 from runtime.resources import ResourcePool                 # noqa: E402
 from runtime.schedulers import STRATEGIES                  # noqa: E402
 
@@ -77,6 +78,25 @@ def main():
     ap.add_argument("--cpu-workers", type=int, default=2)
     ap.add_argument("--cpu-threads", type=int, default=8)
     ap.add_argument("--gov-tol", type=float, default=50.0, help="cases per 100k tolerance in the policy rule")
+    ap.add_argument("--profile-alpha", type=float, default=0.5,
+                    help="EMA weight of the newest observation in the task-time profiler (0 < alpha <= 1)")
+    ap.add_argument("--profile-init", default=None,
+                    help="warm-start the profiler from an earlier run's profile.json")
+    ap.add_argument("--milp-time-limit", type=float, default=10.0,
+                    help="milp strategy: seconds per rolling solve; then the best assignment found is used "
+                         "if it is predicted to beat LRCF, else LRCF")
+    ap.add_argument("--milp-gap", type=float, default=0.01,
+                    help="milp strategy: stop a solve once proven within this relative gap of optimal")
+    ap.add_argument("--milp-gpu", action="store_true",
+                    help="milp strategy: also solve for the GPUs when every ready GPU task is a forecast")
+    ap.add_argument("--plan-time-limit", type=float, default=20.0,
+                    help="cycleplan strategy: most seconds an early (before-the-barrier) solve may take; "
+                         "the actual limit is min(this, estimated time until the barrier - 2 s)")
+    ap.add_argument("--plan-resolve-limit", type=float, default=2.0,
+                    help="cycleplan strategy: seconds per solve at the barrier and per re-solve")
+    ap.add_argument("--plan-surprise", type=float, default=0.2,
+                    help="cycleplan strategy: re-solve when a planned task's time is off its estimate by "
+                         "more than this fraction")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--tag", default="run")
     a = ap.parse_args()
@@ -89,7 +109,10 @@ def main():
            "first_day": a.first_day, "forecast_days": a.forecast_days, "cf_iters": a.cf_iters,
            "epochs": a.epochs, "bootstrap_epochs": a.bootstrap_epochs, "seed": a.seed, "burn_in": 14,
            "cache_dir": os.path.join("outputs", "runtime", "_cache"), "gov_tol": a.gov_tol,
-           "n_worlds": a.world_iters}
+           "n_worlds": a.world_iters, "profile_alpha": a.profile_alpha, "profile_init": a.profile_init,
+           "milp_time_limit": a.milp_time_limit, "milp_gap": a.milp_gap, "milp_gpu": a.milp_gpu,
+           "plan_time_limit": a.plan_time_limit, "plan_resolve_limit": a.plan_resolve_limit,
+           "plan_surprise": a.plan_surprise}
     spec = {"gpus": [int(g) for g in a.gpus.split(",")], "llm_ports": [int(p) for p in a.llm_ports.split(",")],
             "llm_model": a.llm_model, "cpu_workers": a.cpu_workers, "cpu_threads": a.cpu_threads,
             "config_gpu": cfgfiles["cuda"], "config_cpu": cfgfiles["cpu"], "seed": a.seed, "gov_tol": a.gov_tol}
@@ -106,8 +129,22 @@ def main():
     print(f"[runtime] {a.strategy}/{a.mode} counties={fips_list} gpus={spec['gpus']} "
           f"cpu={a.cpu_workers}x{a.cpu_threads} -> {outdir}", flush=True)
     pool = ResourcePool(spec)
+    sched = None
     try:
-        orch = Orchestrator(cfg, STRATEGIES[a.strategy](), pool, counties, outdir, NAMES)
+        prof = Profiler(cfg, alpha=a.profile_alpha, n_agents={f: c.n_agents for f, c in counties.items()})
+        if a.profile_init:
+            prof.load(a.profile_init)
+        sched = STRATEGIES[a.strategy]()
+        if hasattr(sched, "time_limit"):
+            sched.time_limit = a.milp_time_limit
+            sched.milp_gpu = a.milp_gpu
+            sched.mip_rel_gap = a.milp_gap
+        if hasattr(sched, "plan_time_limit"):
+            sched.plan_time_limit = a.plan_time_limit
+            sched.resolve_time_limit = a.plan_resolve_limit
+            sched.surprise = a.plan_surprise
+            sched.mip_rel_gap = a.milp_gap
+        orch = Orchestrator(cfg, sched, pool, counties, outdir, NAMES, profiler=prof)
         t0 = time.time()
         setup = orch.setup()
         print(f"[runtime] setup {time.time() - t0:.1f}s {setup}", flush=True)
@@ -115,9 +152,13 @@ def main():
         summary, cycles, by_kind = summarize(orch.trace, {"gpu": len(spec["gpus"]), "cpu": a.cpu_workers},
                                              total, setup, counties, outdir, cfg)
     finally:
+        if sched is not None:
+            sched.close()
         pool.shutdown()
     print(cycles.round(2).to_string(index=False))
     print(by_kind.to_string())
+    print("[profile] per-day rates (EMA): gpu_calib s/epoch-day, gpu_cf s/run-day, cpu_sim s/world-day")
+    print(pd.DataFrame({f: prof.per_day(f) for f in fips_list}).T.to_string(float_format="{:.4g}".format))
     print(f"[runtime] total {total:.1f}s, mean cycle {summary['mean_cycle_makespan_s']:.1f}s, "
           f"util {summary['utilization']} -> {outdir}", flush=True)
 
