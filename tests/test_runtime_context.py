@@ -104,8 +104,8 @@ def _run(tmp, name, pool=None, warm_clients=False, **over):
         counties[f] = c
     pool = pool or FakePool()
     ctx = manager_from_cfg(cfg, str(outdir))
-    orch = Orchestrator(cfg, STRATEGIES[cfg["strategy"]](), pool, counties, str(outdir), NAMES, ctx=ctx,
-                        llm_clients=pool.llms if warm_clients else None)
+    orch = Orchestrator(cfg, STRATEGIES[cfg["strategy"]](), pool, counties, str(outdir), NAMES)
+    orch.attach(ctx=ctx, llm_clients=pool.llms if warm_clients else None)
     total = orch.run()
     summary, cycles, _ = summarize(orch.trace, {"gpu": 2, "cpu": 2}, total, {}, counties, str(outdir), cfg,
                                    context=ctx.summary())

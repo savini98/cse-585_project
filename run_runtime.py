@@ -23,7 +23,7 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 os.chdir(REPO)
 sys.path.insert(0, REPO)
 
-from runtime.context import POLICIES, manager_from_cfg     # noqa: E402
+from runtime.context import POLICIES                       # noqa: E402
 from runtime.context.budget import MODELS, pool_tokens_estimate                    # noqa: E402
 from runtime.context.budget import resolve_marks as resolve_marks_for              # noqa: E402
 from runtime.county import CountyState                     # noqa: E402
@@ -131,23 +131,24 @@ def main():
     os.makedirs(outdir, exist_ok=True)
     cfgfiles = make_configs(outdir)
     ports = [int(p) for p in a.llm_ports.split(",")]
-    high, low, pool = resolve_marks(a, len(fips_list), len(ports), len(a.gpus.split(",")))
+    high, low, kv_pool = resolve_marks(a, len(fips_list), len(ports), len(a.gpus.split(",")))
     cfg = {"strategy": a.strategy, "mode": a.mode, "cycles": a.cycles, "period": a.period,
            "first_day": a.first_day, "forecast_days": a.forecast_days, "cf_iters": a.cf_iters,
            "epochs": a.epochs, "bootstrap_epochs": a.bootstrap_epochs, "seed": a.seed, "burn_in": 14,
            "cache_dir": os.path.join("outputs", "runtime", "_cache"), "gov_tol": a.gov_tol,
-           "n_worlds": a.world_iters,
-           "context": a.context, "ctx_window": a.ctx_window, "ctx_high": high, "ctx_low": low,
-           "ctx_summary": a.ctx_summary, "llm_affinity": a.llm_affinity, "burst_order": a.burst_order,
-           "n_llm_servers": len(ports), "max_model_len": a.max_model_len, "kv_pool_tokens": pool,
-           "ctx_layout": a.ctx_layout, "ctx_prewarm": a.ctx_prewarm, "kv_hints": a.kv_hints,
-           "llm_concurrency": a.llm_concurrency, "directive_style": a.directive_style,
-           "state_bulletin": a.state_bulletin,
-           "llm_metrics_urls": [] if a.no_llm_metrics else [f"http://127.0.0.1:{p}" for p in ports]}
-    spec = {"gpus": [int(g) for g in a.gpus.split(",")], "llm_ports": ports,
+           "n_worlds": a.world_iters}
+    spec = {"gpus": [int(g) for g in a.gpus.split(",")], "llm_ports": [int(p) for p in a.llm_ports.split(",")],
             "llm_model": a.llm_model, "cpu_workers": a.cpu_workers, "cpu_threads": a.cpu_threads,
-            "config_gpu": cfgfiles["cuda"], "config_cpu": cfgfiles["cpu"], "seed": a.seed, "gov_tol": a.gov_tol,
-            "llm_threads": a.llm_concurrency}
+            "config_gpu": cfgfiles["cuda"], "config_cpu": cfgfiles["cpu"], "seed": a.seed, "gov_tol": a.gov_tol}
+    # context and KV-cache management (kept apart from the lines above, which other branches extend)
+    cfg.update({"context": a.context, "ctx_window": a.ctx_window, "ctx_high": high, "ctx_low": low,
+                "ctx_summary": a.ctx_summary, "llm_affinity": a.llm_affinity, "burst_order": a.burst_order,
+                "n_llm_servers": len(ports), "max_model_len": a.max_model_len, "kv_pool_tokens": kv_pool,
+                "ctx_layout": a.ctx_layout, "ctx_prewarm": a.ctx_prewarm, "kv_hints": a.kv_hints,
+                "llm_concurrency": a.llm_concurrency, "directive_style": a.directive_style,
+                "state_bulletin": a.state_bulletin, "llm_ports": ports, "llm_model": a.llm_model,
+                "llm_metrics_urls": [] if a.no_llm_metrics else [f"http://127.0.0.1:{p}" for p in ports]})
+    spec["llm_threads"] = a.llm_concurrency
     assert len(spec["llm_ports"]) == len(spec["gpus"]), "one vLLM port per GPU"
     json.dump({"cfg": cfg, "spec": spec, "argv": sys.argv}, open(os.path.join(outdir, "run_config.json"), "w"),
               indent=2)
@@ -158,27 +159,25 @@ def main():
         n = len(pd.read_pickle(f"populations/pop{f}/age.pickle"))
         counties[f] = CountyState(f, n, truth_params(f), obs)
 
-    print(f"[runtime] {a.strategy}/{a.mode} counties={fips_list} gpus={spec['gpus']} "
-          f"cpu={a.cpu_workers}x{a.cpu_threads} context={a.context} (high={high}, low={low}, pool={pool}) "
-          f"affinity={a.llm_affinity} -> {outdir}", flush=True)
     for stale in ("llm_inputs.jsonl", "context_events.jsonl"):        # appended to during the run
         if os.path.exists(os.path.join(outdir, stale)):
             os.remove(os.path.join(outdir, stale))
-    from runtime.llm_client import LLMClient
-    clients = [LLMClient(f"http://127.0.0.1:{p}/v1", a.llm_model) for p in ports]
-    ctx = manager_from_cfg(cfg, outdir, summary_llm=clients[0] if a.ctx_summary == "llm" else None)
-    workers = ResourcePool(spec)
+    print(f"[runtime] context={a.context} (high={high}, low={low}, KV pool={kv_pool}) "
+          f"affinity={a.llm_affinity} kv_hints={a.kv_hints} llm_concurrency={a.llm_concurrency}", flush=True)
+
+    print(f"[runtime] {a.strategy}/{a.mode} counties={fips_list} gpus={spec['gpus']} "
+          f"cpu={a.cpu_workers}x{a.cpu_threads} -> {outdir}", flush=True)
+    pool = ResourcePool(spec)
     try:
-        orch = Orchestrator(cfg, STRATEGIES[a.strategy](), workers, counties, outdir, NAMES, ctx=ctx,
-                            llm_clients=clients if a.ctx_prewarm != "off" else None)
+        orch = Orchestrator(cfg, STRATEGIES[a.strategy](), pool, counties, outdir, NAMES)
         t0 = time.time()
         setup = orch.setup()
         print(f"[runtime] setup {time.time() - t0:.1f}s {setup}", flush=True)
         total = orch.run()
         summary, cycles, by_kind = summarize(orch.trace, {"gpu": len(spec["gpus"]), "cpu": a.cpu_workers},
-                                             total, setup, counties, outdir, cfg, context=ctx.summary())
+                                             total, setup, counties, outdir, cfg, context=orch.ctx.summary())
     finally:
-        workers.shutdown()
+        pool.shutdown()
     print(cycles.round(2).to_string(index=False))
     print(by_kind.to_string())
     print(f"[runtime] total {total:.1f}s, mean cycle {summary['mean_cycle_makespan_s']:.1f}s, "

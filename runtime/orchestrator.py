@@ -17,9 +17,15 @@ KV-cache management (runtime/kv, all opt-in):
   ctx_prewarm   when a cycle's LLM work is done (the CPU stage follows, the LLM servers are idle), send
                 each conversation's next prefix ("all") or only those that just compacted ("compacted")
                 from a background thread, so the next cycle's calls find it cached
-  llm_concurrency  LLM tasks run on N threads of this process instead of occupying the GPU workers
+  llm_concurrency  LLM tasks run on N threads of this process instead of occupying the GPU workers. A
+                scheduler that hands out these "llm" workers itself says so with `llm_resource = True`
+                (fifo, sequential); for any other scheduler the orchestrator gives the ready LLM tasks
+                to free LLM threads in planned call order, so every strategy works with this option.
 Experiment options: directive_style "mixed" (history-dependent directives with ground truth,
-runtime/directives.py) or "rule" (the same targets stated explicitly), state_bulletin (one shared line per county in the government prompts).
+runtime/directives.py) or "rule" (the same targets stated explicitly), state_bulletin (one shared line
+per county in the government prompts).
+The context manager and the LLM clients come from the run config (llm_ports, llm_model); tests inject
+their own with attach().
 """
 import datetime as dt
 import json
@@ -31,14 +37,16 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
-from .cf import CF_LEVERS
-from .context import ContextManager
-from .directives import styled_directive
-from .gov_agent import directive_user_prompt, gov_system_prompt, rule_choice
-from .kv.hints import Hint, Planner
-from .llm_client import scrape_metrics
-from .regional_agent import REG_SYSTEM, regional_user_prompt
-from .tasks import GOV_DIRECTIVE, GOV_FORECAST, LLM_KINDS, REGIONAL, SIM, Task, tid
+from .tasks import GOV_DIRECTIVE, GOV_FORECAST, REGIONAL, SIM, Task, tid
+# context and KV-cache management (kept below the original imports)
+from .cf import CF_LEVERS  # noqa: E402,I100
+from .context import manager_from_cfg  # noqa: E402
+from .directives import styled_directive  # noqa: E402
+from .gov_agent import directive_user_prompt, gov_system_prompt, rule_choice  # noqa: E402
+from .kv.hints import Hint, Planner  # noqa: E402
+from .llm_client import LLMClient, scrape_metrics  # noqa: E402
+from .regional_agent import REG_SYSTEM, regional_user_prompt  # noqa: E402
+from .tasks import LLM_KINDS  # noqa: E402
 
 DAY0 = dt.date(2020, 10, 12)          # simulation day 0 (start of the 14-day burn-in)
 GOV_REPLY_TOKENS, REG_REPLY_TOKENS = 160, 40    # max_tokens of the two LLM calls (gov_agent, regional_agent)
@@ -47,7 +55,7 @@ LLM_TRACE_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "llm_s"
 
 
 class Orchestrator:
-    def __init__(self, cfg, scheduler, pool, counties, outdir, names, ctx=None, llm_clients=None):
+    def __init__(self, cfg, scheduler, pool, counties, outdir, names):
         self.cfg = cfg
         self.sched = scheduler
         self.pool = pool
@@ -60,7 +68,10 @@ class Orchestrator:
         self.regional = {}                # (k, fips) -> regional out
         self.tasks = {}
         self.trace = []
-        self.ctx = ctx or ContextManager("none")
+        # one client per LLM server (idle-time warm-up, LLM-written summaries); none in tests
+        clients = [LLMClient(f"http://127.0.0.1:{p}/v1", cfg["llm_model"]) for p in cfg.get("llm_ports", [])]
+        self.ctx = manager_from_cfg(cfg, outdir, summary_llm=clients[0] if clients and
+                                    cfg.get("ctx_summary") == "llm" else None)
         self.ctx_sent = {}                # tid -> (messages, meta) for LLM tasks under a context policy
         self.ctx_info = {}                # tid -> context fields for the trace
         n_srv = max(1, int(cfg.get("n_llm_servers", 1)))
@@ -70,7 +81,7 @@ class Orchestrator:
         self.n_srv = n_srv
         self.kv_hints = bool(cfg.get("kv_hints", False))
         self.prewarm_mode = cfg.get("ctx_prewarm", "off")
-        self.llm_clients = llm_clients or []          # for idle-time warm-up calls
+        self.llm_clients = clients if self.prewarm_mode != "off" else []   # for idle-time warm-up calls
         self.style = cfg.get("directive_style", "explicit")
         self.bulletin_on = cfg.get("state_bulletin", "off") != "off"
         self.plan = Planner(2 * len(counties))
@@ -80,6 +91,14 @@ class Orchestrator:
         self.prewarm_log, self.prewarm_threads = [], []
         self._bulletin_cycle = None
         os.makedirs(os.path.join(outdir, "ckpt"), exist_ok=True)
+
+    def attach(self, ctx=None, llm_clients=None):
+        """Replace the context manager and/or the warm-up clients built from the config (tests)."""
+        if ctx is not None:
+            self.ctx = ctx
+        if llm_clients is not None:
+            self.llm_clients = list(llm_clients)
+        return self
 
     # ---------------------------------------------------------------------------------------------
     def day_t(self, k):
@@ -316,6 +335,22 @@ class Orchestrator:
         th.start()
         self.prewarm_threads.append(th)
 
+    def _llm_fallback(self, assigned, ready, free):
+        """--llm-concurrency with a scheduler written for GPU and CPU workers only (no `llm_resource`):
+        free LLM threads take the ready LLM tasks in planned call order (creation order). Schedulers that
+        hand out the "llm" workers themselves (llm_resource = True) are left alone."""
+        assigned = list(assigned)
+        if "llm" not in free or getattr(self.sched, "llm_resource", False):
+            return assigned
+        used = {w for _, w in assigned}
+        taken = {t.tid for t, _ in assigned}
+        ws = [w for w in free["llm"] if w not in used]
+        todo = sorted((t for t in ready if t.resource == "llm" and t.tid not in taken), key=lambda t: t.order)
+        for t, w in zip(todo, ws):
+            t.assigned_by = "llm-order"
+            assigned.append((t, w))
+        return assigned
+
     def _route(self, f, p):
         if f in self.server_of:
             p["llm_server"] = self.server_of[f]
@@ -417,7 +452,7 @@ class Orchestrator:
             free = {"gpu": self.pool.free("gpu"), "cpu": self.pool.free("cpu")}
             if self.cfg.get("llm_concurrency", 0) > 0:
                 free["llm"] = self.pool.free("llm")
-            for task, w in self.sched.assign(ready, free, running):
+            for task, w in self._llm_fallback(self.sched.assign(ready, free, running), ready, free):
                 task.dispatched = True
                 task.dispatch_time = time.time()
                 self.pool.send(w, task.tid, task.kind, task.build())
@@ -445,7 +480,12 @@ class Orchestrator:
             if task.kind == REGIONAL and all(self.tasks[tid(REGIONAL, task.cycle, g)].done for g in self.counties):
                 self._scrape(f"cycle{task.cycle}", metrics_f)
                 self._prewarm(task.cycle)
+        self._finish_llm(metrics_f, t_start)
         trace_f.close()
+        return time.time() - t_start
+
+    def _finish_llm(self, metrics_f, t_start):
+        """End of the run: wait for warm-up calls, last cache snapshot, warm-up log, context dump."""
         for th in self.prewarm_threads:
             th.join()
         self._scrape("end", metrics_f)
@@ -455,4 +495,3 @@ class Orchestrator:
                 for r in self.prewarm_log:
                     fh.write(json.dumps({**r, "start": r["start"] - t_start, "end": r["end"] - t_start}) + "\n")
         self.ctx.dump(self.out)
-        return time.time() - t_start

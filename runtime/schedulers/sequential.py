@@ -4,6 +4,7 @@ from .base import Scheduler
 
 class SequentialScheduler(Scheduler):
     name = "sequential"
+    llm_resource = True        # one task at a time on any resource, "llm" workers included
 
     def assign(self, ready, free, busy_count):
         if busy_count or not ready:
