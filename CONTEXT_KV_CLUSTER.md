@@ -73,8 +73,11 @@ COUNTIES=$C PREFIX_CACHE=on KV_POLICY=sched TAG=ctx_ours \
 .venv/bin/python scripts/compare_runs.py outputs/runtime/fifo_strict_ctx_e1 outputs/runtime/fifo_strict_ctx_*
 ```
 
-Add `STRATEGIES="fifo lrcf"` (or `milp`, `cycleplan`) once the scheduling branch is merged; the context
-flags are independent of the strategy.
+The team reports new strategies in pipelined mode: add `MODE=pipelined` (and compare against a FIFO
+pipelined run with the same flags). Once the scheduling branch (`milp`) is merged, add
+`STRATEGIES="fifo lrcf cycleplan"`; the context flags are independent of the strategy. A trial merge needed
+two one-line fixes in `lrcf.py` and `cycleplan.py` for `--llm-concurrency` (dispatch every offered
+resource); with them, every strategy gives identical epidemic outputs under every context setting.
 
 ## What to send back
 
