@@ -269,6 +269,49 @@ Tokens computed relative to the oracle (1.00 = optimal):
 - **Knowing which part of the prompt is reused matters with compaction.** With an irregular schedule and chunked context, whole-request retention (KVFlow-like) computes 19% more than the optimum; ours, which keeps only the part the next call reuses, stays optimal.
 - This workload is idealised (random tokens, no replies of varying length, one call in flight), so it shows where the policies differ, not by how much in a real deployment.
 
+### 5.5 Hints in the runtime's real call order
+
+The replay tool sends each region's government call and then its regional call, in county order, and the
+hints carry those planned positions. That is why the replay results above hold. The runtime does not call
+in that order:
+- **Grouped.** Every government call of a cycle becomes ready at once, after the global forecast barrier. So all of them go first, and the regional calls follow.
+- **Reordered.** A scheduler may also reorder the regions. The scheduling branch's LRCF serves the region with the longest simulation first, which is roughly the largest county. Estimate noise can swap neighbours from one cycle to the next.
+
+The runtime's hints used the planned positions anyway. So even under plain FIFO they told the cache the
+wrong next use.
+
+**The fix (`--kv-hint-order observed`, now the default with `--kv-hints`).**
+- Each call's position is where it is actually dispatched.
+- Its next use is predicted at the same position in the next cycle.
+- No hook into the scheduler is needed: whatever order a scheduler produces, the hints follow it once the order repeats.
+- `--kv-hint-order planned` keeps the old hints.
+- The idle-time warm-up now runs in the predicted order. Its hints also had the wrong next use (cycle k+2 instead of k+1), which is fixed.
+
+**Simulated** (`scripts/hint_order.py`): recorded traces replayed in each order, one call in flight. Tokens
+computed relative to the oracle, current (planned) hints → observed hints:
+
+| Call order | 30 regions, full, 96k | 100 regions, full, 192k | 100 regions, chunked at 800, 96k |
+|---|---|---|---|
+| replay order (county, interleaved) | 1.00 → 1.00 | 1.00 → 1.00 | 1.03 → 1.03 |
+| runtime FIFO (county, grouped) | 1.33 → 1.00 | 1.17 → 1.00 | 1.45 → 1.02 |
+| runtime LRCF (largest first, grouped) | 1.58 → 1.00 | 1.35 → 1.00 | 1.57 → 1.03 |
+| LRCF with estimate noise (30% neighbour swaps) | 1.56 → 1.04 | 1.35 → 1.03 | 1.57 → 1.03 |
+| random order every cycle | 1.59 → 1.52 | 1.36 → 1.33 | 1.56 → 1.16 |
+| (LRU, for reference) | 1.81–1.90 | 1.45–1.47 | 1.83–1.94 |
+
+- **In the runtime's real orders the old hints lose most of the gain.** They come to 1.17–1.58× the optimum, against LRU's 1.46–1.90× in the same orders. Observed hints restore the optimum.
+- **Order noise costs little.** With 30% of neighbours swapped every cycle, observed hints stay within 4%.
+- **Only a random order every cycle breaks the prediction.** Exact knowledge of the next order (an upper bound, `exact` in the CSV) would stay at 1.00–1.04× there.
+- With 4 calls in flight and `KV_GRACE` the same holds (observed: 1.00–1.05× except in random order; `outputs/kv_sim/hint_order.csv`).
+- The 30-region chunked trace (48k pool) gives the same picture (1.22–1.30 → 1.04–1.05).
+
+**Real server** (queue 8: 30 regions × 22 cycles, full history, 96k pool, one call in flight, the runtime's
+order: grouped, largest county first). PENDING.
+
+Earlier real-server numbers are unaffected: they come from the replay tool, whose hints matched its own
+order. The runtime's end-to-end runs (E9, E4) had one county and no cache pressure, so the wrong hints
+changed nothing there.
+
 ## 6. RQ3: memory and scale
 
 **Smallest pool without loss** (real server, 10 regions × 22 cycles, LRU unless stated;
@@ -602,7 +645,7 @@ Table: [table_end_to_end.csv](context_kv_results/tables/table_end_to_end.csv).
 Code on branch `context-kv`. Commands (clarity3; the queues run every configuration above):
 
 ```
-python -m pytest tests/                                   # 56 tests, no GPU
+python -m pytest tests/                                   # 61 tests, no GPU
 bash scripts/c3_kv_queue.sh "A B C D E F G"               # real-server replays (RQ1-RQ4)
 bash scripts/c3_kv_queue2.sh "A2 F2 I"                    # 30-region baselines, fan-out, end to end
 bash scripts/c3_kv_queue3.sh                              # 1.5B model size and directive suite

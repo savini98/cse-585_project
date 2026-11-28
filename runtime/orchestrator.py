@@ -85,7 +85,9 @@ class Orchestrator:
         self.style = cfg.get("directive_style", "explicit")
         self.bulletin_on = cfg.get("state_bulletin", "off") != "off"
         self.plan = Planner(2 * len(counties))
-        self.llm_order = {}                           # cycle -> counties in LLM call order
+        self.llm_order = {}                           # cycle -> counties in planned LLM call order
+        self.hint_order = cfg.get("kv_hint_order", "observed")   # see _call_pos
+        self.llm_pos = defaultdict(dict)              # cycle -> {(fips, role): position in dispatch order}
         self.compacted = defaultdict(set)             # cycle -> {(fips, role)} that compacted
         self.directive_info = {}                      # (k, fips) -> styled directive and its ground truth
         self.prewarm_log, self.prewarm_threads = [], []
@@ -285,17 +287,37 @@ class Orchestrator:
         self.ctx_sent[t_id] = (msgs, meta)
         self.ctx_info[t_id] = info
         p = {"messages": msgs, **extra}
+        self._call_pos(k, f, role)                    # dispatch order (also orders the idle-time warm-up)
         if self.kv_hints:
             h = self._hint(k, f, role, info.get("keep_msgs", -1))
             p["kv_hint"] = [h.conv, h.seq, h.next, h.keep]
         return p
 
     def _pos(self, k, f, role):
+        """Planned position: county order, each county's government call followed by its regional call."""
         return 2 * self.llm_order[k].index(f) + (role == "regional")
 
-    def _hint(self, k, f, role, keep, seq=None):
-        nxt = self.plan.seq(k + 1, self._pos(k + 1, f, role)) if (k + 1) in self.llm_order else -1
-        return Hint(f"{f}/{role}", self.plan.seq(k, self._pos(k, f, role)) if seq is None else seq, nxt, keep)
+    def _call_pos(self, k, f, role):
+        """Position of this call in cycle k. "observed": the order calls are actually dispatched in (all
+        government calls of a cycle become ready together, so they go first; a scheduler may also reorder
+        the counties); "planned": _pos. Called when the task is built, i.e. dispatched."""
+        if self.hint_order == "planned":
+            return self._pos(k, f, role)
+        pos = self.llm_pos[k]
+        return pos.setdefault((f, role), len(pos))
+
+    def _next_pos(self, k, f, role):
+        """Predicted position of (f, role)'s call in cycle k: where it was in cycle k-1 ("observed"; the
+        order is assumed to repeat), else the planned position."""
+        prev = self.llm_pos.get(k - 1, {})
+        if self.hint_order == "observed" and (f, role) in prev:
+            return prev[(f, role)]
+        return self._pos(k, f, role)
+
+    def _hint(self, k, f, role, keep):
+        seq = self.plan.seq(k, self._call_pos(k, f, role))
+        nxt = self.plan.seq(k + 1, self._next_pos(k + 1, f, role)) if (k + 1) in self.llm_order else -1
+        return Hint(f"{f}/{role}", seq, nxt, keep)
 
     def _styled(self, k, f, last_week_cases):
         """History-dependent phrasing of the government's target (the policy rule's choice)."""
@@ -310,19 +332,23 @@ class Orchestrator:
         return d["text"]
 
     def _prewarm(self, k):
-        """Idle-time warm-up after cycle k's LLM work: next prefixes in cycle k+1's call order."""
+        """Idle-time warm-up after cycle k's LLM work: next prefixes in cycle k+1's predicted call order.
+        Each warm-up call says its prefix is next used by the cycle k+1 call (idle position, then next)."""
         if self.prewarm_mode == "off" or not self.llm_clients or (k + 1) not in self.llm_order:
             return
+        systems = {"gov": gov_system_prompt(self.cfg["gov_tol"]), "regional": REG_SYSTEM}
+        calls = sorted(((f, role) for f in self.llm_order[k + 1] for role in systems),
+                       key=lambda c: self._next_pos(k + 1, *c))
         jobs = []
-        for f in self.llm_order[k + 1]:
-            for role, system in (("gov", gov_system_prompt(self.cfg["gov_tol"])), ("regional", REG_SYSTEM)):
-                if self.prewarm_mode == "compacted" and (f, role) not in self.compacted[k]:
-                    continue
-                msgs = self.ctx.prefix_messages(f, role, system)
-                if not msgs:
-                    continue
-                srv = self.server_of.get(f, list(self.counties).index(f) % self.n_srv)
-                jobs.append((f, role, srv, msgs, self._hint(k + 1, f, role, -1, seq=self.plan.idle_seq(k))))
+        for f, role in calls:
+            if self.prewarm_mode == "compacted" and (f, role) not in self.compacted[k]:
+                continue
+            msgs = self.ctx.prefix_messages(f, role, systems[role])
+            if not msgs:
+                continue
+            srv = self.server_of.get(f, list(self.counties).index(f) % self.n_srv)
+            h = Hint(f"{f}/{role}", self.plan.idle_seq(k), self.plan.seq(k + 1, self._next_pos(k + 1, f, role)), -1)
+            jobs.append((f, role, srv, msgs, h))
 
         def run():
             for f, role, srv, msgs, h in jobs:

@@ -109,6 +109,9 @@ def main():
                     help="warm the next prefixes while the LLM is idle (after each cycle's LLM work)")
     ap.add_argument("--kv-hints", action="store_true",
                     help="send schedule hints as request ids (for the KV eviction plugin on the server)")
+    ap.add_argument("--kv-hint-order", default="observed", choices=["observed", "planned"],
+                    help="hint positions: the order calls are actually dispatched in, the next cycle predicted "
+                         "to repeat it (observed), or the county-order plan used before (planned)")
     ap.add_argument("--llm-concurrency", type=int, default=0,
                     help="N > 0: LLM tasks run on N threads instead of the GPU workers (0 = as before)")
     ap.add_argument("--directive-style", default="explicit", choices=["explicit", "mixed", "rule"],
@@ -145,6 +148,7 @@ def main():
                 "ctx_summary": a.ctx_summary, "llm_affinity": a.llm_affinity, "burst_order": a.burst_order,
                 "n_llm_servers": len(ports), "max_model_len": a.max_model_len, "kv_pool_tokens": kv_pool,
                 "ctx_layout": a.ctx_layout, "ctx_prewarm": a.ctx_prewarm, "kv_hints": a.kv_hints,
+                "kv_hint_order": a.kv_hint_order,
                 "llm_concurrency": a.llm_concurrency, "directive_style": a.directive_style,
                 "state_bulletin": a.state_bulletin, "llm_ports": ports, "llm_model": a.llm_model,
                 "llm_metrics_urls": [] if a.no_llm_metrics else [f"http://127.0.0.1:{p}" for p in ports]})

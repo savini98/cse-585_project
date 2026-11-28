@@ -44,7 +44,7 @@ import os
 import sys
 import threading
 import time
-from collections import deque
+from collections import defaultdict, deque
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
@@ -225,6 +225,7 @@ class Replay:
         self.calls, self.decisions, self.replies, self.directives = [], {}, {}, {}
         self.ref = reference                         # {"decisions": {(k, rid): (s, w)}, "replies": {...}}
         self.plan = Planner(2 * len(wl.regions))
+        self.seen = defaultdict(dict)        # cycle -> {(region index, role): position as called}
         self.prewarms = []
         self.dump = None if a.no_dump else gzip.open(os.path.join(outdir, "requests.jsonl.gz"), "wt")
         self.n_req = 0
@@ -234,6 +235,8 @@ class Replay:
         order = list(range(len(self.wl.regions)))
         if self.a.burst_order == "serpentine" and k % 2 == 1:
             order.reverse()
+        elif self.a.burst_order == "size":         # largest county first, as LRCF orders by simulation time
+            order.sort(key=lambda i: (-self.wl.src.gov[(0, self.wl.regions[i][1])]["n_agents"], i))
         return order
 
     def pos(self, k, i, role):
@@ -241,13 +244,26 @@ class Replay:
             self._pos_cache = (k, {j: p for p, j in enumerate(self.order(k))})
         return 2 * self._pos_cache[1][i] + ROLES.index(role)
 
-    def hint(self, k, i, role, keep, seq=None):
+    def call_pos(self, k, i, role):
+        """--hint-order observed: this call's position in the order calls are actually made (assigned when
+        it is made); planned: pos()."""
+        if self.a.hint_order != "observed":
+            return self.pos(k, i, role)
+        with self.lock:
+            return self.seen[k].setdefault((i, role), len(self.seen[k]))
+
+    def next_pos(self, k, i, role):
+        """Predicted position of (i, role)'s call in cycle k: observed = where it was in cycle k-1."""
+        if self.a.hint_order == "observed" and (i, role) in self.seen.get(k - 1, {}):
+            return self.seen[k - 1][(i, role)]
+        p = {j: q for q, j in enumerate(self.order(k))}[i]
+        return 2 * p + ROLES.index(role)
+
+    def hint(self, k, i, role, keep):
         rid = self.wl.regions[i][0]
-        nxt = -1
-        if k + 1 < self.wl.n_cycles:
-            p = {j: q for q, j in enumerate(self.order(k + 1))}[i]
-            nxt = self.plan.seq(k + 1, 2 * p + ROLES.index(role))
-        return Hint(f"{rid}/{role}", self.plan.seq(k, self.pos(k, i, role)) if seq is None else seq, nxt, keep)
+        seq = self.plan.seq(k, self.call_pos(k, i, role))
+        nxt = self.plan.seq(k + 1, self.next_pos(k + 1, i, role)) if k + 1 < self.wl.n_cycles else -1
+        return Hint(f"{rid}/{role}", seq, nxt, keep)
 
     def _server(self, i, worker_srv):
         return i % len(self.llms) if self.a.affinity == "sticky" else worker_srv
@@ -284,9 +300,12 @@ class Replay:
         return msgs, out, rec
 
     def chain(self, k, i, srv, g_in):
+        """One region's government call, then its regional call."""
+        self.reg_call(k, i, srv, g_in, self.gov_call(k, i, srv, g_in))
+
+    def gov_call(self, k, i, srv, g_in):
         rid = self.wl.regions[i][0]
-        gov, reg = self.agents[srv]
-        # government call
+        gov, _ = self.agents[srv]
         user = directive_user_prompt(**g_in, tol=self.tol)
         msgs, out, rec = self._call(k, i, srv, "GOV_DIRECTIVE", "gov", gov_system_prompt(self.tol), user,
                                     GOV_REPLY_TOKENS, gov.directive_messages)
@@ -298,10 +317,14 @@ class Replay:
                              "rule_cf": rule_choice(g_in["cf"], g_in["n_agents"], self.tol)}, out.get("prompt_tokens"))
             self.calls.append(rec)
             self.replies[(k, rid, "gov")] = out["text"]
-        # regional call
+        return out
+
+    def reg_call(self, k, i, srv, g_in, g_out):
+        rid = self.wl.regions[i][0]
+        _, reg = self.agents[srv]
         r_in = self.wl.reg_inputs(k, i)
         if self.a.directive == "own":
-            r_in["directive"] = out["directive"]
+            r_in["directive"] = g_out["directive"]
         if k > 0:
             prev = self.decisions[(k - 1, rid)] if self.a.history == "own" else self.ref["decisions"][(k - 1, rid)]
             r_in["previous"] = {"school_closed": bool(prev[0]), "work_closed": bool(prev[1])}
@@ -324,46 +347,56 @@ class Replay:
             self.directives[(k, rid)] = r_in["directive"]
 
     def run_cycle(self, k):
+        """Cycle k's calls. --call-layout interleaved: each worker makes a region's government call, then its
+        regional call (the replay's original order); grouped: every government call of the cycle first, then
+        every regional call, as the runtime makes them (all government calls become ready at the barrier)."""
         g_inputs = self.wl.gov_inputs(k)
         if self.a.state_bulletin != "off":
             self.ctx.set_bulletin(bulletin_text(g_inputs, g_inputs[0]["date"]), len(g_inputs))
         order = self.order(k)
         S = len(self.llms)
-        if self.a.affinity == "sticky":
-            queues = {s: deque(i for i in order if i % S == s) for s in range(S)}
+        g_out = {}
+        if self.a.call_layout == "grouped":
+            phases = [lambda i, srv: g_out.__setitem__(i, self.gov_call(k, i, srv, g_inputs[i])),
+                      lambda i, srv: self.reg_call(k, i, srv, g_inputs[i], g_out[i])]
         else:
-            shared = deque(order)
-            queues = {s: shared for s in range(S)}
-        qlock, errors = threading.Lock(), []
-
-        def worker(s):
-            while not errors:
-                with qlock:
-                    if not queues[s]:
-                        return
-                    i = queues[s].popleft()
-                try:
-                    self.chain(k, i, self._server(i, s), g_inputs[i])
-                except Exception as e:          # surface in the main thread
-                    errors.append(e)
-                    return
-
-        threads = [threading.Thread(target=worker, args=(s,)) for s in range(S) for _ in range(self.a.concurrency)]
+            phases = [lambda i, srv: self.chain(k, i, srv, g_inputs[i])]
         t0 = time.time()
-        if self.a.fanout == "warm" and self.a.concurrency > 1:
-            # warm, then fan out: one chain per server alone first, so the shared system prefixes are cached
-            # before the concurrent calls (which cannot share a prefix that is still being computed)
-            for s_i in range(S):
-                with qlock:
-                    i = queues[s_i].popleft() if queues[s_i] else None
-                if i is not None:
-                    self.chain(k, i, self._server(i, s_i), g_inputs[i])
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        if errors:
-            raise errors[0]
+        for n_phase, fn in enumerate(phases):
+            if self.a.affinity == "sticky":
+                queues = {s: deque(i for i in order if i % S == s) for s in range(S)}
+            else:
+                shared = deque(order)
+                queues = {s: shared for s in range(S)}
+            qlock, errors = threading.Lock(), []
+
+            def worker(s, queues=queues, qlock=qlock, errors=errors, fn=fn):
+                while not errors:
+                    with qlock:
+                        if not queues[s]:
+                            return
+                        i = queues[s].popleft()
+                    try:
+                        fn(i, self._server(i, s))
+                    except Exception as e:          # surface in the main thread
+                        errors.append(e)
+                        return
+
+            threads = [threading.Thread(target=worker, args=(s,)) for s in range(S) for _ in range(self.a.concurrency)]
+            if n_phase == 0 and self.a.fanout == "warm" and self.a.concurrency > 1:
+                # warm, then fan out: one call per server alone first, so the shared system prefixes are cached
+                # before the concurrent calls (which cannot share a prefix that is still being computed)
+                for s_i in range(S):
+                    with qlock:
+                        i = queues[s_i].popleft() if queues[s_i] else None
+                    if i is not None:
+                        fn(i, self._server(i, s_i))
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            if errors:
+                raise errors[0]
         return t0, time.time()
 
     def prewarm(self, k, pool_tokens):
@@ -373,33 +406,34 @@ class Replay:
         used = [0.0] * S
         sent = tokens = 0
         t0 = time.time()
-        for i in self.order(k + 1):
+        calls = sorted(((i, role) for i in self.order(k + 1) for role in ROLES),
+                       key=lambda c: self.next_pos(k + 1, *c))              # cycle k+1's predicted call order
+        for i, role in calls:
             rid = self.wl.regions[i][0]
             srv = i % S
-            for role in ROLES:
-                system = gov_system_prompt(self.tol) if role == "gov" else REG_SYSTEM
-                with self.lock:
-                    msgs = self.ctx.prefix_messages(rid, role, system)
-                if not msgs:
-                    continue
-                est = self.ctx.counter.count_messages(msgs)
-                if budget is not None and used[srv] + est > budget:
-                    continue
-                used[srv] += est
-                p = {j: q for q, j in enumerate(self.order(k + 1))}[i]
-                h = Hint(f"{rid}/{role}", self.plan.idle_seq(k), self.plan.seq(k + 1, 2 * p + ROLES.index(role)), -1)
-                llm = self.llms[srv]
-                if isinstance(llm, RecordedLLM):
-                    llm.local.key = None
-                ts = time.time()
-                out = llm.chat_messages(msgs, max_tokens=1, hint=h if self.a.kv_hints else None,
-                                        extra={"add_generation_prompt": False})
-                sent += 1
-                tokens += out.get("prompt_tokens") or 0
-                self._record_request({"cycle": k, "region": rid, "role": role, "server": srv, "prewarm": True,
-                                      "conv": h.conv, "seq": h.seq, "next": h.next, "keep": -1, "attempts": 1,
-                                      "start": ts, "end": time.time(), "prompt_tokens": out.get("prompt_tokens"),
-                                      "messages": msgs, "reply": ""})
+            system = gov_system_prompt(self.tol) if role == "gov" else REG_SYSTEM
+            with self.lock:
+                msgs = self.ctx.prefix_messages(rid, role, system)
+            if not msgs:
+                continue
+            est = self.ctx.counter.count_messages(msgs)
+            if budget is not None and used[srv] + est > budget:
+                continue
+            used[srv] += est
+            h = Hint(f"{rid}/{role}", self.plan.idle_seq(k), self.plan.seq(k + 1, self.next_pos(k + 1, i, role)),
+                     -1)
+            llm = self.llms[srv]
+            if isinstance(llm, RecordedLLM):
+                llm.local.key = None
+            ts = time.time()
+            out = llm.chat_messages(msgs, max_tokens=1, hint=h if self.a.kv_hints else None,
+                                    extra={"add_generation_prompt": False})
+            sent += 1
+            tokens += out.get("prompt_tokens") or 0
+            self._record_request({"cycle": k, "region": rid, "role": role, "server": srv, "prewarm": True,
+                                  "conv": h.conv, "seq": h.seq, "next": h.next, "keep": -1, "attempts": 1,
+                                  "start": ts, "end": time.time(), "prompt_tokens": out.get("prompt_tokens"),
+                                  "messages": msgs, "reply": ""})
         rec = {"cycle": k, "prewarm_calls": sent, "prewarm_prompt_tokens": tokens, "prewarm_s": time.time() - t0}
         self.prewarms.append(rec)
         return rec
@@ -445,7 +479,13 @@ def main():
     ap.add_argument("--kv-pool-tokens", type=int, default=0, help="KV pool per server (vLLM start-up log)")
     ap.add_argument("--gpu-mem-util", type=float, default=0.30)
     ap.add_argument("--affinity", default="off", choices=["off", "sticky"])
-    ap.add_argument("--burst-order", default="fifo", choices=["fifo", "serpentine"])
+    ap.add_argument("--burst-order", default="fifo", choices=["fifo", "serpentine", "size"],
+                    help="size: largest county first (as the runtime's LRCF scheduler orders the regions)")
+    ap.add_argument("--call-layout", default="interleaved", choices=["interleaved", "grouped"],
+                    help="grouped: every government call of a cycle, then every regional call (the runtime's order)")
+    ap.add_argument("--hint-order", default="planned", choices=["planned", "observed"],
+                    help="KV hint positions: the planned order (interleaved, --burst-order), or the order calls are "
+                         "actually made in, the next cycle predicted to repeat it (as the runtime does)")
     ap.add_argument("--concurrency", type=int, default=1, help="calls in flight per server")
     ap.add_argument("--gap", type=float, default=0.0, help="idle seconds between cycles (the CPU stage)")
     ap.add_argument("--fanout", default="all", choices=["all", "warm"],

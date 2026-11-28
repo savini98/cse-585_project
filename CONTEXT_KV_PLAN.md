@@ -379,6 +379,8 @@ No change to model code (`abm_nets.py`, `covid_abm/`, `agent_torch/`).
 | [x] | `--ctx-prewarm` | `off`, `compacted`, `all` | `off` |
 | [x] | `--kv-hints` | send schedule hints (for the plugin; `KV_POLICY` on the server) | off |
 | [x] | `KV_GRACE` (server env) | calls a planned call may arrive late with several in flight; use 2 × calls in flight (results §5.3) | 0 |
+| [x] | `--kv-hint-order` (runtime) | hint positions: `observed` = dispatch order, next cycle predicted to repeat it; `planned` = the county-order plan (results §5.5) | observed |
+| [x] | `--call-layout`, `--hint-order`, `--burst-order size` (replay) | replay the runtime's call order (all government calls, then all regional; largest county first) with observed hints | interleaved, planned, fifo |
 | [ ] | `--llm-backend` | `vllm`, `sglang` | `vllm` (fork not available) |
 | [x] | `--llm-concurrency` | 0 = through GPU workers as today; N = N LLM threads | 0 |
 
@@ -579,7 +581,7 @@ If time runs short, drop in this order:
 
 ### 10.1 What exists (branch `context-kv`)
 
-The file list is §6.1 and the flags are §6.2. Tests: `python -m pytest tests/` (56 tests; no GPU, torch or LLM
+The file list is §6.1 and the flags are §6.2. Tests: `python -m pytest tests/` (61 tests; no GPU, torch or LLM
 server needed).
 
 Changes to existing runtime files are opt-in. With default flags the request bodies are byte-identical
@@ -718,6 +720,7 @@ Findings:
 - **Eviction policy in vLLM.** It runs in vLLM 0.8.5 through a plugin, not in the Mortis fork (D2). It is a reimplementation of the planned policy (§5.6).
 - **Model sizes.** E10 used Qwen2.5-1.5B and 14B AWQ instead of a 32B model, because of the 24 GB GPU (D5).
 - **Context fit margin.** The replay's context fit uses a 5% margin instead of 64 tokens. The character-based token estimate ran 1–2% short on 8k-token prompts: the first daily run passed the 8,192 limit at day 27. Weekly runs, which peak at 6.8k tokens, are unaffected.
+- **Hints in the runtime's call order.** The plan's hint positions follow the county order with each county's government call before its regional call. The replay tool calls in that order, but the runtime does not: all government calls of a cycle become ready together, so they go first, and a scheduler may reorder the counties. The runtime now numbers calls in dispatch order and predicts the next cycle's position from the current one (`--kv-hint-order observed`); its warm-up hints also pointed one cycle too late, which is fixed (results §5.5).
 - **Calls in flight.** The plan assumed calls arrive in planned order. With several in flight they do not (each replay worker makes a region's government call, then its regional call), and the strict "expectation passed" rule then evicted history that was about to be used. `KV_GRACE` keeps expectations live for that many calls; the simulator now models the workers' order and the blocks held by calls in flight (results §5.3).
 - **Bulletin placement.** The automatic bulletin placement rule assumes cached histories survive between cycles. Measured at 30 regions, "first" was better than the rule's choice ("last"). The rule is kept, but should weigh the history by its hit rate.
 
@@ -727,6 +730,7 @@ Full results: `CONTEXT_KV_RESULTS.md`.
 
 The points that change the design:
 - **Simulator validation.** On 102 replays the simulated hit rate equals vLLM's counters within 0.12 points over a run with one call in flight (81 runs) and 0.53 points with 4 to 16 in flight (21 runs). The replays cover LRU, ours, KVFlow-like, prewarm, serpentine order, pools of 9.6k to 96k tokens, two servers with recorded routing, three model sizes, and 10 to 100 regions. Per cycle the error is under 4 points, except one day of the daily full-history run, where the server tips into thrashing a day later than the model. The two runs with LLM summaries are off by up to 6 points, because their summarizer calls are not traced.
+- **Hints in the runtime's call order.** In the runtime's real orders (government calls grouped; LRCF's largest-first) the planned hints computed 1.17–1.58× the optimum (simulated); hints in observed dispatch order restore 1.00–1.05×, without any hook into the scheduler. Real-server check: queue 8.
 - **Out-of-order arrival.** With 4 calls in flight our policy evicted history that was about to be used (simulated at 100 regions: 9% fewer tokens computed than LRU instead of 16%). `KV_GRACE` fixes it. On the real server it cut tokens computed by 5.4% and 4.8% at 100 regions (simulated 5.4% and 3.9%) and LLM time by 3.7% and 1.7%.
 - **The plugin.** Loaded in LRU mode it reproduces stock vLLM's counters exactly. In schedule-aware mode it raised the hit rate from 18.5% to 52.6% at a 9.6k pool. It cut full-history LLM time by 18–21% at 10 regions (32k and 64k pools) and 20% at 30 regions.
 - **Context policies.** At 30 regions, chunked runs within 1% of stateless prompts while carrying history. `window` and `summary` recompute most of every prompt.

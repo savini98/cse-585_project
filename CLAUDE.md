@@ -109,6 +109,7 @@ scripts/pkl_to_npz_networks.py   networkx .pkl -> .npz edge lists (verified iden
 scripts/llm_replay.py, scripts/replay_job.sbatch   LLM-only replay of a run (1 GPU), for the context/KV study
 scripts/kv_sim.py, directive_suite.py, plot_context.py   KV simulator, directive suite, figures (context/KV study)
 scripts/w4_synth.py  synthetic periodic workload (W4) through the KV simulator (CPU)
+scripts/hint_order.py  KV hints under the runtime's real call orders (FIFO grouped, LRCF) through the simulator (CPU)
 scripts/replay_local.sh, runtime_local.sh, c3_kv_queue*.sh   the same runs on a single-GPU machine (clarity3)
 scripts/scale_traces.sh, sens_chunk_r100.sh   recorded-backend traces for the simulator (CPU); results in CONTEXT_KV_RESULTS.md
 tests/               python -m pytest tests/  (no GPU/torch; golden request bodies, context layer, fake-pool runtime)

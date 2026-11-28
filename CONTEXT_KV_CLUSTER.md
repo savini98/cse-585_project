@@ -9,7 +9,7 @@ Branch `context-kv`. What it adds, the design and the clarity3 results are in `C
 ## 0. Before anything
 
 ```
-.venv/bin/python -m pytest tests/                        # 56 tests, no GPU, a few seconds
+.venv/bin/python -m pytest tests/                        # 61 tests, no GPU, a few seconds
 .venv-llm/bin/python -c "import vllm; print(vllm.__version__)"
 ```
 
@@ -75,12 +75,14 @@ COUNTIES=$C PREFIX_CACHE=on KV_POLICY=sched TAG=ctx_ours \
 
 The team reports new strategies in pipelined mode: add `MODE=pipelined` (and compare against a FIFO
 pipelined run with the same flags). Once the scheduling branch (`milp`) is merged, add
-`STRATEGIES="fifo lrcf cycleplan"`; the context flags are independent of the strategy.
+`STRATEGIES="fifo lrcf cycleplan"`; the context flags are independent of the strategy. With `--kv-hints` the
+hints follow the order calls are actually dispatched in (`--kv-hint-order observed`, the default), so they
+stay right whatever order a strategy produces (results §5.5).
 
 ## Merging with the scheduling branch
 
 This branch does not contain the scheduling work, but merges with it cleanly (checked against `milp` at
-f7abfc5): `git merge origin/milp` has no conflicts and changes none of its files, and all 56 tests pass
+f7abfc5): `git merge origin/milp` has no conflicts and changes none of its files, and all tests pass
 on the result (they need scipy, which `requirements.txt` already pins). `tests/test_strategies_with_context.py`
 runs every strategy in `STRATEGIES`, so after the merge it checks lrcf, lpt, milp and cycleplan too:
 identical epidemic outputs with stateless prompts, chunked history with hints and prewarm, and LLM threads,

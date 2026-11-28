@@ -106,7 +106,8 @@ class FakeLLM:
             text = "ok"
         with self.lock:
             prompt_tokens, cached = self.cache.lookup_and_insert(render_chatml(messages))
-            self.calls.append({"messages": messages, "prompt_tokens": prompt_tokens, "cached_tokens": cached})
+            self.calls.append({"messages": messages, "prompt_tokens": prompt_tokens, "cached_tokens": cached,
+                               "hint": hint})
         completion = min(max_tokens, -(-len(text) // CHARS_PER_TOKEN))
         return {"text": text, "prompt_tokens": prompt_tokens, "completion_tokens": completion,
                 "cached_tokens": cached,

@@ -76,7 +76,8 @@ def tokenize_trace(replay_dir, model):
         ids = tok.encode(text, add_special_tokens=False)
         out.append({"cycle": r["cycle"], "region": r["region"], "role": r["role"], "prewarm": r["prewarm"],
                     "server": r["server"], "keep": r["keep"], "attempts": r.get("attempts", 1),
-                    "prompt_tokens_server": r.get("prompt_tokens"), "prompt": ids, "output": outp})
+                    "prompt_tokens_server": r.get("prompt_tokens"), "prompt": ids, "output": outp,
+                    "i": r.get("i"), "conv": r.get("conv"), "seq": r.get("seq"), "next": r.get("next")})
     pickle.dump(out, gzip.open(cache, "wb"))
     return out
 
@@ -133,6 +134,19 @@ def schedule(reqs, order="fifo", prewarm="off", budget_tokens=None, workers=1):
                     pr = {"cycle": k, "region": region, "role": role, "prewarm": True, "prompt": prefix,
                           "output": [0], "keep": -1}
                     out.append((pr, Hint(f"{region}/{role}", SCALE * ((k + 1) * n) - 1, pos(k + 1, region, role), -1)))
+    return out
+
+
+def recorded_stream(reqs):
+    """The requests in the order the replay recorded them, with the hints it sent (runs made with
+    --call-layout grouped, --burst-order size or --hint-order observed, which schedule() does not rebuild).
+    The record order is the completion order, which is the arrival order with one call in flight."""
+    if any(r.get("seq") is None or r.get("i") is None for r in reqs):
+        raise ValueError("trace has no recorded order and hints: tokenize it again with this version")
+    out = []
+    for r in sorted(reqs, key=lambda r: r["i"]):
+        for _ in range(1 if r["prewarm"] else (r.get("attempts", 1) or 1)):
+            out.append((r, Hint(r["conv"], r["seq"], r["next"], r["keep"])))
     return out
 
 
@@ -246,7 +260,10 @@ def measured(replay_dir):
             "srv_hit_rate": s.get("srv_hit_rate"), "kv_policy": s.get("kv_policy", "stock"),
             "order": s["args"].get("burst_order", "fifo"), "prewarm": s.get("prewarm", "off"),
             "concurrency": int(s["args"].get("concurrency") or 1), "servers": int(s.get("servers") or 1),
-            "grace": int(s.get("kv_grace") or 0)}
+            "grace": int(s.get("kv_grace") or 0),
+            "recorded_order": (s["args"].get("call_layout", "interleaved") != "interleaved"
+                               or s["args"].get("hint_order", "planned") != "planned"
+                               or s["args"].get("burst_order", "fifo") not in ("fifo", "serpentine"))}
 
 
 _TRACES = {}
@@ -329,8 +346,14 @@ def main():
         if a.validate:
             pol = "lru" if meas["kv_policy"] in ("stock", "lru") else meas["kv_policy"]
             conc = meas["concurrency"] if a.concurrency in (None, "replay") else int(a.concurrency)
-            stream = schedule(reqs, meas["order"], meas["prewarm"], budget_tokens=a.prewarm_budget * meas["pool"],
-                              workers=conc)
+            if meas["recorded_order"]:
+                if conc > 1:
+                    print(f"[kv_sim] skip {d}: recorded order with {conc} calls in flight is not the arrival order")
+                    continue
+                stream = recorded_stream(reqs)
+            else:
+                stream = schedule(reqs, meas["order"], meas["prewarm"], budget_tokens=a.prewarm_budget * meas["pool"],
+                                  workers=conc)
             res = simulate(stream, pol, meas["pool"], servers=meas["servers"], affinity="recorded",
                            concurrency=conc, grace=meas["grace"])
             m = [x for x in meas["per_cycle"] if x is not None]

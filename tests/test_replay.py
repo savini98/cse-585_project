@@ -55,3 +55,34 @@ def test_replay_scales_and_teacher_forces(tmp_path, monkeypatch):
     assert ch["context"]["compactions"] > 0
     assert ch["max_prompt_tokens"] < ref["max_prompt_tokens"]
     assert ch["agreement_vs_reference"] == 1.0          # FakeLLM ignores history
+
+
+def _requests(out):
+    import gzip
+    return [json.loads(x) for x in gzip.open(out / "requests.jsonl.gz", "rt")]
+
+
+@pytest.mark.skipif(not os.path.exists(RUN), reason="committed baseline not present")
+def test_runtime_call_order_and_observed_hints(tmp_path, monkeypatch):
+    common = ["--regions", "12", "--cycles", "4", "--context", "full", "--kv-hints", "--prewarm", "all",
+              "--fake-capacity", "30000"]
+    # default: each region's government call then its regional call, county order, planned hints (unchanged)
+    out, _ = _replay(tmp_path, monkeypatch, *common, "--tag", "planned")
+    reqs = _requests(out)
+    calls = [r for r in reqs if not r["prewarm"]]
+    assert [r["role"] for r in calls[:4]] == ["gov", "regional", "gov", "regional"]
+    assert [r["seq"] for r in calls] == [4 * i for i in range(len(calls))]
+    # the runtime's order: every government call, then every regional call; regions largest first
+    out, _ = _replay(tmp_path, monkeypatch, *common, "--call-layout", "grouped", "--burst-order", "size",
+                     "--hint-order", "observed", "--tag", "observed")
+    reqs = _requests(out)
+    calls = [r for r in reqs if not r["prewarm"]]
+    c0 = [r for r in calls if r["cycle"] == 0]
+    assert [r["role"] for r in c0] == ["gov"] * 12 + ["regional"] * 12
+    assert c0[0]["region"].split("-")[0] == "34015"                 # the largest county first
+    seqs = [r["seq"] for r in calls]
+    assert seqs == sorted(seqs) and len(set(seqs)) == len(seqs)
+    seq_of = {(r["cycle"], r["conv"]): r["seq"] for r in calls}
+    assert all(r["next"] == seq_of.get((r["cycle"] + 1, r["conv"]), -1) for r in calls)
+    warm = [r for r in reqs if r["prewarm"]]
+    assert warm and all(r["next"] == seq_of[(r["cycle"] + 1, r["conv"])] for r in warm)
