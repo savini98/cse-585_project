@@ -1,0 +1,75 @@
+{
+ "source": "runtime/{gov_agent,regional_agent,llm_client}.py at epi-abm 36825ca (before the context layer)",
+ "inputs": {
+  "gov": {
+   "fips": "01031",
+   "name": "Coffee County, AL",
+   "n_agents": 48113,
+   "cf": {
+    "1": {
+     "total_mean": 200.0
+    },
+    "2": {
+     "total_mean": 150.0
+    },
+    "3": {
+     "total_mean": 120.0
+    },
+    "4": {
+     "total_mean": 100.0
+    }
+   },
+   "horizon": 14,
+   "rank": 2,
+   "n_regions": 10,
+   "date": "2020-11-23",
+   "tol": 50.0
+  },
+  "regional": {
+   "fips": "01031",
+   "directive": "Keep all open.",
+   "stage_counts": {
+    "S": 100.4,
+    "E": 2.6,
+    "I": 0.49
+   },
+   "last_week_cases": 12.3,
+   "previous": {
+    "school_closed": false,
+    "work_closed": true
+   }
+  }
+ },
+ "gov_body": {
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the state government's epidemic response officer. Each week you issue one short directive to a county health department about school and workplace operations for the coming week. Policy rule: an option is acceptable if its forecast is within 50.0 cases per 100k of the best option. Among acceptable options, choose the one with the fewest closures. Write the directive in plain English, 2-3 sentences, addressed to the county, stating clearly whether schools and workplaces must be open or closed. Do not use JSON, codes or option numbers. Start with 'DIRECTIVE:'."
+   },
+   {
+    "role": "user",
+    "content": "County: Coffee County, AL (FIPS 01031), population 48,113. Week starting 2020-11-23.\nForecast of reported cases over the next 14 days under each option:\n- all open (0 closures): 416 cases per 100k, 208 above the best -> not acceptable\n- school closed, work open (1 closures): 312 cases per 100k, 104 above the best -> not acceptable\n- school open, work closed (1 closures): 249 cases per 100k, 42 above the best -> acceptable\n- all closed (2 closures): 208 cases per 100k, 0 above the best -> acceptable\nUnder all open, this county ranks 2 of 10 regions in forecast cases per 100k.\nIssue the directive for the next 7 days."
+   }
+  ],
+  "max_tokens": 160,
+  "temperature": 0.0,
+  "seed": 0
+ },
+ "regional_body": {
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are a county health department's simulation operator. Convert the state directive into the settings of the county epidemic simulator for the next 7 days. Reply with JSON only, exactly: {\"school_closed\": true|false, \"work_closed\": true|false}"
+   },
+   {
+    "role": "user",
+    "content": "County FIPS 01031. Current agents by state: {'S': 100, 'E': 3, 'I': 0}. Reported cases last 7 days: 12. Current settings: {\"school_closed\": false, \"work_closed\": true}.\nState directive: \"Keep all open.\""
+   }
+  ],
+  "max_tokens": 40,
+  "temperature": 0.0,
+  "seed": 0
+ }
+}

@@ -95,9 +95,23 @@ runtime/
   profiler.py        moving-average wall time per (kind, county)
   orchestrator.py    cycle loop: build task DAG, dispatch via scheduler, barrier, event trace
   metrics.py         aggregate the trace -> per-cycle makespan, queue wait, utilisation, peak GPU mem
+  context/           (context-kv branch) per-county conversation threads, context policies, compaction,
+                     prompt builder, KV budget; pure Python. See CONTEXT_KV_PLAN.md
+  kv/                (context-kv) KV-cache management: schedule hints, eviction queues, vLLM patch, and a
+                     vLLM-equivalent block-cache model for the simulator; pure Python
+  directives.py      (context-kv) history-dependent directive styles + ground truth (opt-in)
+  llm_fake.py        fake LLM with a simulated prefix cache (tests, dry runs)
+  cf.py, names.py    CF names/levers and county names (torch-free)
+kvplugin/sitecustomize.py   loads runtime.kv's eviction policy into vLLM when KV_POLICY is set (PYTHONPATH=kvplugin)
 run_runtime.py       CLI: --strategy {sequential,fifo,...} --counties ... --cycles --period --gpus --cpus
 scripts/runtime_job.sbatch   2-GPU job: MPS + one vLLM per GPU, then each strategy; scripts/compare_runs.py
 scripts/pkl_to_npz_networks.py   networkx .pkl -> .npz edge lists (verified identical; 34015 init 393 s -> seconds)
+scripts/llm_replay.py, scripts/replay_job.sbatch   LLM-only replay of a run (1 GPU), for the context/KV study
+scripts/kv_sim.py, directive_suite.py, plot_context.py   KV simulator, directive suite, figures (context/KV study)
+scripts/w4_synth.py  synthetic periodic workload (W4) through the KV simulator (CPU)
+scripts/replay_local.sh, runtime_local.sh, c3_kv_queue*.sh   the same runs on a single-GPU machine (clarity3)
+scripts/scale_traces.sh, sens_chunk_r100.sh   recorded-backend traces for the simulator (CPU); results in CONTEXT_KV_RESULTS.md
+tests/               python -m pytest tests/  (no GPU/torch; golden request bodies, context layer, fake-pool runtime)
 outputs/runtime/<strategy>_<mode>_<tag>/   trace.jsonl/csv, cycles.csv, summary.json, epi_/stages_/decisions_<fips>
 outputs/runtime/_cache/   world warm-up checkpoints + government bootstrap calibrations (shared by all strategies)
 ```
@@ -158,7 +172,8 @@ Experiments (10 → 20 → 30 counties; 4 → more cycles):
 - [ ] LRCF greedy with profiled times (strict)
 - [ ] LRCF greedy + pipelining across cycles
 - [ ] MILP with memory/multi-resource constraints
-- [ ] + KV-cache / context management (peak GPU memory, regions supported, decision consistency)
+- [~] + KV-cache / context management (peak GPU memory, regions supported, decision consistency):
+      plan, status and commands in `CONTEXT_KV_PLAN.md` (branch `context-kv`)
 - [ ] Correctness: identical epi outputs across all strategies for the same seed
 
 ## 4. Metrics (deck "success measures")

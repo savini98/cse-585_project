@@ -23,16 +23,15 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 os.chdir(REPO)
 sys.path.insert(0, REPO)
 
+from runtime.context import POLICIES, manager_from_cfg     # noqa: E402
+from runtime.context.budget import MODELS, pool_tokens_estimate                    # noqa: E402
+from runtime.context.budget import resolve_marks as resolve_marks_for              # noqa: E402
 from runtime.county import CountyState                     # noqa: E402
 from runtime.metrics import summarize                      # noqa: E402
+from runtime.names import NAMES                            # noqa: E402
 from runtime.orchestrator import Orchestrator              # noqa: E402
 from runtime.resources import ResourcePool                 # noqa: E402
 from runtime.schedulers import STRATEGIES                  # noqa: E402
-
-NAMES = {"01031": "Coffee County, AL", "13013": "Barrow County, GA", "17037": "DeKalb County, IL",
-         "38093": "Stutsman County, ND", "26041": "Delta County, MI", "19169": "Story County, IA",
-         "42013": "Blair County, PA", "37133": "Onslow County, NC", "53035": "Kitsap County, WA",
-         "34015": "Gloucester County, NJ"}
 
 
 def truth_params(fips):
@@ -58,6 +57,21 @@ def make_configs(outdir):
     return paths
 
 
+def resolve_marks(a, n_counties, n_servers, n_gpu_workers):
+    """--ctx-high/--ctx-low: integers, or `auto` = from the KV pool (CONTEXT_KV_PLAN.md §5.5)."""
+    pool = a.kv_pool_tokens or (pool_tokens_estimate(a.llm_model, mem_util=a.gpu_mem_util)
+                                if a.llm_model in MODELS else None)
+    try:
+        # each GPU worker has at most one LLM call in flight, and all of them may hit the same server
+        high, low = resolve_marks_for(a.context, a.ctx_high, a.ctx_low, pool, n_counties, n_servers,
+                                      a.llm_affinity == "sticky", a.max_model_len, retention=a.ctx_retention,
+                                      in_flight=a.llm_concurrency or n_gpu_workers,
+                                      floor=a.ctx_high_floor)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    return high, low, pool
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--strategy", default="fifo", choices=sorted(STRATEGIES))
@@ -79,20 +93,61 @@ def main():
     ap.add_argument("--gov-tol", type=float, default=50.0, help="cases per 100k tolerance in the policy rule")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--tag", default="run")
+    # context and KV-cache management (CONTEXT_KV_PLAN.md); defaults = the original stateless runtime
+    ap.add_argument("--context", default="none", choices=POLICIES, help="what history the LLM prompts carry")
+    ap.add_argument("--ctx-window", type=int, default=4, help="turns kept by window/summary")
+    ap.add_argument("--ctx-high", default="auto", help="chunked: compact above this many tokens (int or auto)")
+    ap.add_argument("--ctx-high-floor", type=int, default=0,
+                    help="with --ctx-high auto: high mark at least this many tokens (0 = off; ~3 turns with "
+                         "--kv-hints and schedule-aware eviction)")
+    ap.add_argument("--ctx-low", default="auto", help="chunked: compact down to this many tokens (int or auto)")
+    ap.add_argument("--ctx-retention", type=float, default=0.6, help="auto marks: share of the KV pool for histories")
+    ap.add_argument("--ctx-summary", default="template", choices=["template", "llm"])
+    ap.add_argument("--ctx-layout", default="turns", choices=["turns", "inline"],
+                    help="inline: history as text after this week's turn (the layout without re-ordering)")
+    ap.add_argument("--ctx-prewarm", default="off", choices=["off", "compacted", "all"],
+                    help="warm the next prefixes while the LLM is idle (after each cycle's LLM work)")
+    ap.add_argument("--kv-hints", action="store_true",
+                    help="send schedule hints as request ids (for the KV eviction plugin on the server)")
+    ap.add_argument("--llm-concurrency", type=int, default=0,
+                    help="N > 0: LLM tasks run on N threads instead of the GPU workers (0 = as before)")
+    ap.add_argument("--directive-style", default="explicit", choices=["explicit", "mixed", "rule"],
+                    help="mixed: history-dependent phrasings of the government's target, with ground truth; "
+                         "rule: the same target (the policy rule's choice) stated explicitly every cycle, the "
+                         "all-correct counterpart of mixed")
+    ap.add_argument("--state-bulletin", default="off", choices=["off", "first", "last", "auto"])
+    ap.add_argument("--llm-affinity", default="off", choices=["off", "sticky"],
+                    help="sticky: each county's LLM calls always go to the same server")
+    ap.add_argument("--burst-order", default="fifo", choices=["fifo", "serpentine"],
+                    help="serpentine: reverse the county order of LLM calls on odd cycles")
+    ap.add_argument("--max-model-len", type=int, default=8192, help="must match the server's --max-model-len")
+    ap.add_argument("--kv-pool-tokens", type=int, default=0, help="KV pool per server (from the vLLM log)")
+    ap.add_argument("--gpu-mem-util", type=float, default=0.30, help="vLLM --gpu-memory-utilization (estimates)")
+    ap.add_argument("--no-llm-metrics", action="store_true", help="do not scrape the servers' /metrics")
     a = ap.parse_args()
 
     fips_list = [f.strip() for f in a.counties.split(",") if f.strip()]
     outdir = os.path.join("outputs", "runtime", f"{a.strategy}_{a.mode}_{a.tag}")
     os.makedirs(outdir, exist_ok=True)
     cfgfiles = make_configs(outdir)
+    ports = [int(p) for p in a.llm_ports.split(",")]
+    high, low, pool = resolve_marks(a, len(fips_list), len(ports), len(a.gpus.split(",")))
     cfg = {"strategy": a.strategy, "mode": a.mode, "cycles": a.cycles, "period": a.period,
            "first_day": a.first_day, "forecast_days": a.forecast_days, "cf_iters": a.cf_iters,
            "epochs": a.epochs, "bootstrap_epochs": a.bootstrap_epochs, "seed": a.seed, "burn_in": 14,
            "cache_dir": os.path.join("outputs", "runtime", "_cache"), "gov_tol": a.gov_tol,
-           "n_worlds": a.world_iters}
-    spec = {"gpus": [int(g) for g in a.gpus.split(",")], "llm_ports": [int(p) for p in a.llm_ports.split(",")],
+           "n_worlds": a.world_iters,
+           "context": a.context, "ctx_window": a.ctx_window, "ctx_high": high, "ctx_low": low,
+           "ctx_summary": a.ctx_summary, "llm_affinity": a.llm_affinity, "burst_order": a.burst_order,
+           "n_llm_servers": len(ports), "max_model_len": a.max_model_len, "kv_pool_tokens": pool,
+           "ctx_layout": a.ctx_layout, "ctx_prewarm": a.ctx_prewarm, "kv_hints": a.kv_hints,
+           "llm_concurrency": a.llm_concurrency, "directive_style": a.directive_style,
+           "state_bulletin": a.state_bulletin,
+           "llm_metrics_urls": [] if a.no_llm_metrics else [f"http://127.0.0.1:{p}" for p in ports]}
+    spec = {"gpus": [int(g) for g in a.gpus.split(",")], "llm_ports": ports,
             "llm_model": a.llm_model, "cpu_workers": a.cpu_workers, "cpu_threads": a.cpu_threads,
-            "config_gpu": cfgfiles["cuda"], "config_cpu": cfgfiles["cpu"], "seed": a.seed, "gov_tol": a.gov_tol}
+            "config_gpu": cfgfiles["cuda"], "config_cpu": cfgfiles["cpu"], "seed": a.seed, "gov_tol": a.gov_tol,
+            "llm_threads": a.llm_concurrency}
     assert len(spec["llm_ports"]) == len(spec["gpus"]), "one vLLM port per GPU"
     json.dump({"cfg": cfg, "spec": spec, "argv": sys.argv}, open(os.path.join(outdir, "run_config.json"), "w"),
               indent=2)
@@ -104,18 +159,26 @@ def main():
         counties[f] = CountyState(f, n, truth_params(f), obs)
 
     print(f"[runtime] {a.strategy}/{a.mode} counties={fips_list} gpus={spec['gpus']} "
-          f"cpu={a.cpu_workers}x{a.cpu_threads} -> {outdir}", flush=True)
-    pool = ResourcePool(spec)
+          f"cpu={a.cpu_workers}x{a.cpu_threads} context={a.context} (high={high}, low={low}, pool={pool}) "
+          f"affinity={a.llm_affinity} -> {outdir}", flush=True)
+    for stale in ("llm_inputs.jsonl", "context_events.jsonl"):        # appended to during the run
+        if os.path.exists(os.path.join(outdir, stale)):
+            os.remove(os.path.join(outdir, stale))
+    from runtime.llm_client import LLMClient
+    clients = [LLMClient(f"http://127.0.0.1:{p}/v1", a.llm_model) for p in ports]
+    ctx = manager_from_cfg(cfg, outdir, summary_llm=clients[0] if a.ctx_summary == "llm" else None)
+    workers = ResourcePool(spec)
     try:
-        orch = Orchestrator(cfg, STRATEGIES[a.strategy](), pool, counties, outdir, NAMES)
+        orch = Orchestrator(cfg, STRATEGIES[a.strategy](), workers, counties, outdir, NAMES, ctx=ctx,
+                            llm_clients=clients if a.ctx_prewarm != "off" else None)
         t0 = time.time()
         setup = orch.setup()
         print(f"[runtime] setup {time.time() - t0:.1f}s {setup}", flush=True)
         total = orch.run()
         summary, cycles, by_kind = summarize(orch.trace, {"gpu": len(spec["gpus"]), "cpu": a.cpu_workers},
-                                             total, setup, counties, outdir, cfg)
+                                             total, setup, counties, outdir, cfg, context=ctx.summary())
     finally:
-        pool.shutdown()
+        workers.shutdown()
     print(cycles.round(2).to_string(index=False))
     print(by_kind.to_string())
     print(f"[runtime] total {total:.1f}s, mean cycle {summary['mean_cycle_makespan_s']:.1f}s, "

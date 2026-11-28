@@ -6,22 +6,48 @@ Dependencies (per cycle k, county c):
   GOV_DIRECTIVE(k,c) <- all GOV_FORECAST(k,*)  (one government decides for all regions together)
   REGIONAL(k,c)      <- GOV_DIRECTIVE(k,c)
   SIM(k,c)           <- REGIONAL(k,c)
+
+Context (runtime.context, CONTEXT_KV_PLAN.md): with --context none (default) the LLM payloads are the
+original stateless ones. Otherwise the orchestrator keeps one conversation per (county, role), sends
+the full message list in the payload, and records each reply after the task completes.
+
+KV-cache management (runtime/kv, all opt-in):
+  kv_hints      each LLM payload carries its schedule hint (conversation, planned position, next call,
+                reusable prefix), sent as the request id; the eviction plugin on the server uses it
+  ctx_prewarm   when a cycle's LLM work is done (the CPU stage follows, the LLM servers are idle), send
+                each conversation's next prefix ("all") or only those that just compacted ("compacted")
+                from a background thread, so the next cycle's calls find it cached
+  llm_concurrency  LLM tasks run on N threads of this process instead of occupying the GPU workers
+Experiment options: directive_style "mixed" (history-dependent directives with ground truth,
+runtime/directives.py) or "rule" (the same targets stated explicitly), state_bulletin (one shared line per county in the government prompts).
 """
 import datetime as dt
 import json
 import os
+import threading
 import time
+from collections import defaultdict
 
 import numpy as np
 import pandas as pd
 
-from .tasks import GOV_DIRECTIVE, GOV_FORECAST, REGIONAL, SIM, Task, tid
+from .cf import CF_LEVERS
+from .context import ContextManager
+from .directives import styled_directive
+from .gov_agent import directive_user_prompt, gov_system_prompt, rule_choice
+from .kv.hints import Hint, Planner
+from .llm_client import scrape_metrics
+from .regional_agent import REG_SYSTEM, regional_user_prompt
+from .tasks import GOV_DIRECTIVE, GOV_FORECAST, LLM_KINDS, REGIONAL, SIM, Task, tid
 
 DAY0 = dt.date(2020, 10, 12)          # simulation day 0 (start of the 14-day burn-in)
+GOV_REPLY_TOKENS, REG_REPLY_TOKENS = 160, 40    # max_tokens of the two LLM calls (gov_agent, regional_agent)
+LLM_TRACE_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "llm_s", "fallback", "attempts",
+                  "llm_server")
 
 
 class Orchestrator:
-    def __init__(self, cfg, scheduler, pool, counties, outdir, names):
+    def __init__(self, cfg, scheduler, pool, counties, outdir, names, ctx=None, llm_clients=None):
         self.cfg = cfg
         self.sched = scheduler
         self.pool = pool
@@ -34,6 +60,25 @@ class Orchestrator:
         self.regional = {}                # (k, fips) -> regional out
         self.tasks = {}
         self.trace = []
+        self.ctx = ctx or ContextManager("none")
+        self.ctx_sent = {}                # tid -> (messages, meta) for LLM tasks under a context policy
+        self.ctx_info = {}                # tid -> context fields for the trace
+        n_srv = max(1, int(cfg.get("n_llm_servers", 1)))
+        self.server_of = ({f: i % n_srv for i, f in enumerate(counties)}
+                          if cfg.get("llm_affinity", "off") == "sticky" else {})
+        self.metrics_urls = list(cfg.get("llm_metrics_urls") or [])
+        self.n_srv = n_srv
+        self.kv_hints = bool(cfg.get("kv_hints", False))
+        self.prewarm_mode = cfg.get("ctx_prewarm", "off")
+        self.llm_clients = llm_clients or []          # for idle-time warm-up calls
+        self.style = cfg.get("directive_style", "explicit")
+        self.bulletin_on = cfg.get("state_bulletin", "off") != "off"
+        self.plan = Planner(2 * len(counties))
+        self.llm_order = {}                           # cycle -> counties in LLM call order
+        self.compacted = defaultdict(set)             # cycle -> {(fips, role)} that compacted
+        self.directive_info = {}                      # (k, fips) -> styled directive and its ground truth
+        self.prewarm_log, self.prewarm_threads = [], []
+        self._bulletin_cycle = None
         os.makedirs(os.path.join(outdir, "ckpt"), exist_ok=True)
 
     # ---------------------------------------------------------------------------------------------
@@ -125,9 +170,15 @@ class Orchestrator:
     def build_dag(self):
         order = 0
         F = list(self.counties)
+        serpentine = self.cfg.get("burst_order", "fifo") == "serpentine"
         for k in range(self.cfg["cycles"]):
             for kind in (GOV_FORECAST, GOV_DIRECTIVE, REGIONAL, SIM):
-                for f in F:
+                # serpentine: LLM calls in reverse county order on odd cycles, so the counties served
+                # last (most recently cached) come first next time (helps an LRU cache under pressure)
+                rev = serpentine and k % 2 == 1 and kind in (GOV_DIRECTIVE, REGIONAL)
+                if kind == GOV_DIRECTIVE:
+                    self.llm_order[k] = F[::-1] if rev else list(F)
+                for f in (F[::-1] if rev else F):
                     if kind == GOV_FORECAST:
                         if k == 0:
                             deps = []
@@ -142,6 +193,8 @@ class Orchestrator:
                     else:
                         deps = [tid(REGIONAL, k, f)]
                     t = Task(tid(kind, k, f), kind, f, k, deps, order=order)
+                    if kind in LLM_KINDS and self.cfg.get("llm_concurrency", 0) > 0:
+                        t.res = "llm"
                     t.build = self._builder(kind, k, f)
                     self.tasks[t.tid] = t
                     order += 1
@@ -161,18 +214,39 @@ class Orchestrator:
             per100k = {g: self.forecasts[(k, g)]["cf"][1]["total_mean"] / self.counties[g].n_agents
                        for g in self.counties}
             ranked = sorted(per100k, key=lambda g: -per100k[g])
-            return {"fips": f, "name": self.names.get(f, f), "n_agents": c.n_agents,
-                    "cf": self.forecasts[(k, f)]["cf"], "horizon": cfg["forecast_days"],
-                    "rank": ranked.index(f) + 1, "n_regions": len(ranked),
-                    "date": str(DAY0 + dt.timedelta(days=self.day_t(k)))}
+            p = {"fips": f, "name": self.names.get(f, f), "n_agents": c.n_agents,
+                 "cf": self.forecasts[(k, f)]["cf"], "horizon": cfg["forecast_days"],
+                 "rank": ranked.index(f) + 1, "n_regions": len(ranked),
+                 "date": str(DAY0 + dt.timedelta(days=self.day_t(k)))}
+            self._log_llm_inputs(GOV_DIRECTIVE, k, f, p)
+            if self.bulletin_on and self._bulletin_cycle != k:
+                self._bulletin_cycle = k
+                rows = "; ".join(f"{self.names.get(g, g)}: {1e5 * per100k[g]:.0f}" for g in self.counties)
+                self.ctx.set_bulletin(f"State bulletin, week of {p['date']} - forecast cases per 100k if all "
+                                      f"open, by county: {rows}.", len(self.counties))
+            if self.ctx.active or self.kv_hints or self.bulletin_on:
+                user = directive_user_prompt(**p, tol=cfg["gov_tol"])
+                meta = {"t": self.day_t(k), "date": p["date"], "per100k_all_open": 1e5 * per100k[f],
+                        "rule_cf": rule_choice(p["cf"], c.n_agents, cfg["gov_tol"])}
+                p = self._with_context(GOV_DIRECTIVE, k, f, "gov", gov_system_prompt(cfg["gov_tol"]), user,
+                                       GOV_REPLY_TOKENS, meta, {})
+            return self._route(f, p)
 
         def regional():
             t = self.day_t(k)
             prev = (self.regional[(k - 1, f)]["params"] if k > 0 else self.factual_closures(f, t))
             last = sum(c.world_cases.get(d, 0.0) for d in range(t - 7, t))
             sc = {s: v for s, v in c.stage_counts[-1].items() if s != "t"}
-            return {"fips": f, "directive": self.directives[(k, f)]["directive"], "stage_counts": sc,
-                    "last_week_cases": last, "previous": prev}
+            p = {"fips": f, "directive": self.directives[(k, f)]["directive"], "stage_counts": sc,
+                 "last_week_cases": last, "previous": prev}
+            if self.style != "explicit":
+                p["directive"] = self._styled(k, f, last)
+            self._log_llm_inputs(REGIONAL, k, f, p)
+            if self.ctx.active or self.kv_hints or self.style != "explicit":
+                meta = {"t": t, "date": str(DAY0 + dt.timedelta(days=t)), "cases_last_week": last}
+                p = self._with_context(REGIONAL, k, f, "regional", REG_SYSTEM, regional_user_prompt(**p),
+                                       REG_REPLY_TOKENS, meta, {"previous": prev})
+            return self._route(f, p)
 
         def sim():
             t = self.day_t(k)
@@ -184,6 +258,105 @@ class Orchestrator:
 
         return {GOV_FORECAST: gov_forecast, GOV_DIRECTIVE: gov_directive, REGIONAL: regional, SIM: sim}[kind]
 
+    # -- context and LLM routing ------------------------------------------------------------------
+    def _with_context(self, kind, k, f, role, system, user, reply_tokens, meta, extra):
+        """Payload with the full message list for this county's `role` thread."""
+        msgs, info = self.ctx.build(f, role, system, user, reply_tokens)
+        t_id = tid(kind, k, f)
+        self.ctx_sent[t_id] = (msgs, meta)
+        self.ctx_info[t_id] = info
+        p = {"messages": msgs, **extra}
+        if self.kv_hints:
+            h = self._hint(k, f, role, info.get("keep_msgs", -1))
+            p["kv_hint"] = [h.conv, h.seq, h.next, h.keep]
+        return p
+
+    def _pos(self, k, f, role):
+        return 2 * self.llm_order[k].index(f) + (role == "regional")
+
+    def _hint(self, k, f, role, keep, seq=None):
+        nxt = self.plan.seq(k + 1, self._pos(k + 1, f, role)) if (k + 1) in self.llm_order else -1
+        return Hint(f"{f}/{role}", self.plan.seq(k, self._pos(k, f, role)) if seq is None else seq, nxt, keep)
+
+    def _styled(self, k, f, last_week_cases):
+        """History-dependent phrasing of the government's target (the policy rule's choice)."""
+        c = self.counties[f]
+        target = CF_LEVERS[rule_choice(self.forecasts[(k, f)]["cf"], c.n_agents, self.cfg["gov_tol"])]
+        hist = [(bool(self.regional[(j, f)]["params"]["school_closed"]),
+                 bool(self.regional[(j, f)]["params"]["work_closed"])) for j in range(k)]
+        cases = [sum(c.world_cases.get(d, 0.0) for d in range(self.day_t(j) - 7, self.day_t(j))) for j in range(k)]
+        d = styled_directive((bool(target[0]), bool(target[1])), hist, cases + [last_week_cases],
+                             self.cfg["seed"], k, f, "explicit" if self.style == "rule" else self.style)
+        self.directive_info[(k, f)] = d
+        return d["text"]
+
+    def _prewarm(self, k):
+        """Idle-time warm-up after cycle k's LLM work: next prefixes in cycle k+1's call order."""
+        if self.prewarm_mode == "off" or not self.llm_clients or (k + 1) not in self.llm_order:
+            return
+        jobs = []
+        for f in self.llm_order[k + 1]:
+            for role, system in (("gov", gov_system_prompt(self.cfg["gov_tol"])), ("regional", REG_SYSTEM)):
+                if self.prewarm_mode == "compacted" and (f, role) not in self.compacted[k]:
+                    continue
+                msgs = self.ctx.prefix_messages(f, role, system)
+                if not msgs:
+                    continue
+                srv = self.server_of.get(f, list(self.counties).index(f) % self.n_srv)
+                jobs.append((f, role, srv, msgs, self._hint(k + 1, f, role, -1, seq=self.plan.idle_seq(k))))
+
+        def run():
+            for f, role, srv, msgs, h in jobs:
+                t0 = time.time()
+                out = self.llm_clients[srv % len(self.llm_clients)].chat_messages(
+                    msgs, max_tokens=1, hint=h if self.kv_hints else None, extra={"add_generation_prompt": False})
+                self.prewarm_log.append({"cycle": k, "county": f, "role": role, "server": srv, "start": t0,
+                                         "end": time.time(), "prompt_tokens": out.get("prompt_tokens")})
+        th = threading.Thread(target=run, daemon=True)
+        th.start()
+        self.prewarm_threads.append(th)
+
+    def _route(self, f, p):
+        if f in self.server_of:
+            p["llm_server"] = self.server_of[f]
+        return p
+
+    def _log_llm_inputs(self, kind, k, f, p):
+        """Inputs of every LLM task, so the LLM workload can be replayed without the ABM
+        (scripts/llm_replay.py)."""
+        with open(os.path.join(self.out, "llm_inputs.jsonl"), "a") as fh:
+            fh.write(json.dumps({"kind": kind, "cycle": k, "county": f, "inputs": p}, default=float) + "\n")
+
+    def _record_context(self, task, out):
+        if not self.ctx.active:
+            return
+        k, f = task.cycle, task.county
+        msgs, meta = self.ctx_sent.pop(task.tid)
+        if task.kind == GOV_DIRECTIVE:
+            rec = self.ctx.record(f, "gov", k, msgs, out["text"], meta, out.get("prompt_tokens"))
+            role = "gov"
+        else:
+            rp = out["params"]
+            # a failed parse is stored as the settings actually applied, not the malformed text
+            reply = json.dumps(rp) if out["fallback"] else out["raw"]
+            exact = out.get("prompt_tokens") if out.get("attempts") == 1 else None
+            rec = self.ctx.record(f, "regional", k, msgs, reply,
+                                  {**meta, "school_closed": bool(rp["school_closed"]),
+                                   "work_closed": bool(rp["work_closed"]), "fallback": bool(out["fallback"])}, exact)
+            self.ctx.update_meta(f, "gov", k, ordered=[int(rp["school_closed"]), int(rp["work_closed"])])
+            role = "regional"
+        if rec:
+            self.compacted[k].add((f, role))
+
+    def _scrape(self, label, fh):
+        if not self.metrics_urls:
+            return
+        rec = {"at": label, "time": time.time()}
+        for i, url in enumerate(self.metrics_urls):
+            rec[f"server{i}"] = scrape_metrics(url)
+        fh.write(json.dumps(rec) + "\n")
+        fh.flush()
+
     def _apply(self, task, out):
         k, f, c = task.cycle, task.county, self.counties[task.county]
         if task.kind == GOV_FORECAST:
@@ -191,8 +364,14 @@ class Orchestrator:
             c.gov_params = np.array(out["params"])
         elif task.kind == GOV_DIRECTIVE:
             self.directives[(k, f)] = out
+            if task.tid in self.ctx_sent and not self.ctx.active:
+                self.ctx_sent.pop(task.tid)
+            self._record_context(task, out)
         elif task.kind == REGIONAL:
             self.regional[(k, f)] = out
+            if task.tid in self.ctx_sent and not self.ctx.active:
+                self.ctx_sent.pop(task.tid)
+            self._record_context(task, out)
         elif task.kind == SIM:
             old = c.ckpt_path
             c.t = out["t_end"]
@@ -204,16 +383,20 @@ class Orchestrator:
             c.world_cases.update({int(d): v for d, v in out["daily_cases"].items()})
             c.world_cases_sd.update({int(d): v for d, v in out["daily_cases_sd"].items()})
             c.stage_counts.append({"t": c.t, **out["stage_counts"]})
-            from .forecaster import CF_LEVERS
-            from .gov_agent import rule_choice
             rp = self.regional[(k, f)]["params"]
             rule_cf = rule_choice(self.forecasts[(k, f)]["cf"], c.n_agents, self.cfg["gov_tol"])
             agent_cf = {v: kk for kk, v in CF_LEVERS.items()}[(int(rp["school_closed"]), int(rp["work_closed"]))]
-            c.decisions.append({"cycle": k, "t": self.day_t(k), **rp, "rule_cf": rule_cf, "agent_cf": agent_cf,
-                                "consistent": rule_cf == agent_cf,
-                                "fallback": self.regional[(k, f)]["fallback"],
-                                "directive": self.directives[(k, f)]["directive"],
-                                "cf_totals": {cf: v["total_mean"] for cf, v in self.forecasts[(k, f)]["cf"].items()}})
+            dec = {"cycle": k, "t": self.day_t(k), **rp, "rule_cf": rule_cf, "agent_cf": agent_cf,
+                   "consistent": rule_cf == agent_cf,
+                   "fallback": self.regional[(k, f)]["fallback"],
+                   "directive": self.directives[(k, f)]["directive"],
+                   "cf_totals": {cf: v["total_mean"] for cf, v in self.forecasts[(k, f)]["cf"].items()}}
+            d = self.directive_info.get((k, f))
+            if d is not None:
+                dec.update({"directive_style": d["style"], "directive_depth": d["depth"],
+                            "styled_directive": d["text"],
+                            "directive_correct": (bool(rp["school_closed"]), bool(rp["work_closed"])) == tuple(d["truth"])})
+            c.decisions.append(dec)
 
     # ---------------------------------------------------------------------------------------------
     def run(self):
@@ -221,6 +404,8 @@ class Orchestrator:
         t_start = time.time()
         running = 0
         trace_f = open(os.path.join(self.out, "trace.jsonl"), "w")
+        metrics_f = open(os.path.join(self.out, "llm_metrics.jsonl"), "w")
+        self._scrape("start", metrics_f)
         while not all(t.done for t in self.tasks.values()):
             now = time.time()
             ready = []
@@ -230,6 +415,8 @@ class Orchestrator:
                         t.ready_time = now
                     ready.append(t)
             free = {"gpu": self.pool.free("gpu"), "cpu": self.pool.free("cpu")}
+            if self.cfg.get("llm_concurrency", 0) > 0:
+                free["llm"] = self.pool.free("llm")
             for task, w in self.sched.assign(ready, free, running):
                 task.dispatched = True
                 task.dispatch_time = time.time()
@@ -249,10 +436,23 @@ class Orchestrator:
                    "start": r["start"] - t_start, "end": r["end"] - t_start,
                    "peak_gpu_bytes": r["peak_gpu_bytes"]}
             rec.update({k: v for k, v in (r["out"] or {}).items()
-                        if k in ("calib_s", "cf_s", "sim_s", "llm_s", "prompt_tokens", "completion_tokens",
-                                 "loss_first", "loss_last", "fallback", "attempts")})
+                        if k in ("calib_s", "cf_s", "sim_s", "loss_first", "loss_last") + LLM_TRACE_KEYS})
+            rec.update(self.ctx_info.pop(task.tid, {}))
             self.trace.append(rec)
             trace_f.write(json.dumps(rec) + "\n")
             trace_f.flush()
+            # end of this cycle's LLM work: snapshot the servers' cache counters
+            if task.kind == REGIONAL and all(self.tasks[tid(REGIONAL, task.cycle, g)].done for g in self.counties):
+                self._scrape(f"cycle{task.cycle}", metrics_f)
+                self._prewarm(task.cycle)
         trace_f.close()
+        for th in self.prewarm_threads:
+            th.join()
+        self._scrape("end", metrics_f)
+        metrics_f.close()
+        if self.prewarm_log:
+            with open(os.path.join(self.out, "prewarm.jsonl"), "w") as fh:
+                for r in self.prewarm_log:
+                    fh.write(json.dumps({**r, "start": r["start"] - t_start, "end": r["end"] - t_start}) + "\n")
+        self.ctx.dump(self.out)
         return time.time() - t_start

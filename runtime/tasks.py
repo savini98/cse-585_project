@@ -9,6 +9,7 @@ REGIONAL = "REGIONAL"             # GPU (LLM): directive -> sim parameters (JSON
 SIM = "SIM"                       # CPU: forward simulation of the county for one period
 
 RESOURCE_OF = {GOV_FORECAST: "gpu", GOV_DIRECTIVE: "gpu", REGIONAL: "gpu", SIM: "cpu"}
+LLM_KINDS = (GOV_DIRECTIVE, REGIONAL)
 
 
 @dataclass
@@ -23,10 +24,11 @@ class Task:
     ready_time: Optional[float] = None
     dispatched: bool = False
     done: bool = False
+    res: Optional[str] = None            # resource override ("llm" with --llm-concurrency)
 
     @property
     def resource(self):
-        return RESOURCE_OF[self.kind]
+        return self.res or RESOURCE_OF[self.kind]
 
 
 def tid(kind, cycle, county=None):

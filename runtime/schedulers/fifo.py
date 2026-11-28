@@ -8,7 +8,7 @@ class FIFOScheduler(Scheduler):
 
     def assign(self, ready, free, busy_count):
         out = []
-        for res in ("gpu", "cpu"):
+        for res in free:                       # "gpu", "cpu" (and "llm" with --llm-concurrency)
             ws = list(free[res])
             queue = sorted((t for t in ready if t.resource == res), key=lambda t: (t.ready_time, t.order))
             for task, w in zip(queue, ws):
