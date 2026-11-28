@@ -409,7 +409,7 @@ Effort figures were rough estimates in working days. Status as of 2026-11-27.
   - Policies: LRU, ours, oracle, and KVFlow-, CacheScout-, Continuum- and Mortis-like approximations.
   - Also models a host tier and several servers.
   - Models calls in flight (held blocks, the workers' arrival order).
-  - Validated against vLLM on 102 replays (§10.6).
+  - Validated against vLLM on 105 replays (§10.6).
 - [ ] **M6 Mortis backend.** Not done: the fork was not available (D2). Two parts replace it: the schedule-aware policy runs inside vLLM (§5.6), and a Mortis-like approximation runs in the simulator.
 - [x] **M7 Budget and concurrency.** Auto marks from the pool, `--ctx-high-floor`, bounded LLM concurrency (`--llm-concurrency`), pool sweep, and `KV_GRACE` for calls that arrive out of order.
 - [x] **M8 Experiments, figures, write-up.** `CONTEXT_KV_RESULTS.md`, `scripts/plot_context.py`.
@@ -632,6 +632,7 @@ bash scripts/c3_kv_queue4.sh                    # daily horizon again, chunk flo
 bash scripts/c3_kv_queue5.sh                    # two servers (1.5B, models in /dev/shm), 14B AWQ
 bash scripts/c3_kv_queue6.sh                    # KV_GRACE at 100 regions, 4 in flight; timing repeats
 bash scripts/c3_kv_queue7.sh                    # schedule-aware eviction with the 14B model (/dev/shm)
+bash scripts/c3_kv_queue8.sh                    # KV hints in the runtime's call order (LRCF, grouped)
 bash scripts/scale_traces.sh; bash scripts/sens_chunk_r100.sh    # recorded traces for the simulator (CPU)
 python scripts/kv_sim.py "outputs/replay/kv*" --validate --out outputs/kv_sim/validate.csv   # own concurrency
 python scripts/plot_context.py
@@ -729,8 +730,8 @@ Findings:
 Full results: `CONTEXT_KV_RESULTS.md`.
 
 The points that change the design:
-- **Simulator validation.** On 102 replays the simulated hit rate equals vLLM's counters within 0.12 points over a run with one call in flight (81 runs) and 0.53 points with 4 to 16 in flight (21 runs). The replays cover LRU, ours, KVFlow-like, prewarm, serpentine order, pools of 9.6k to 96k tokens, two servers with recorded routing, three model sizes, and 10 to 100 regions. Per cycle the error is under 4 points, except one day of the daily full-history run, where the server tips into thrashing a day later than the model. The two runs with LLM summaries are off by up to 6 points, because their summarizer calls are not traced.
-- **Hints in the runtime's call order.** In the runtime's real orders (government calls grouped; LRCF's largest-first) the planned hints computed 1.17–1.58× the optimum (simulated); hints in observed dispatch order restore 1.00–1.05×, without any hook into the scheduler. Real-server check: queue 8.
+- **Simulator validation.** On 105 replays the simulated hit rate equals vLLM's counters within 0.12 points over a run with one call in flight (84 runs) and 0.53 points with 4 to 16 in flight (21 runs). The replays cover LRU, ours, KVFlow-like, prewarm, serpentine and the runtime's grouped largest-first order, pools of 9.6k to 96k tokens, two servers with recorded routing, three model sizes, and 10 to 100 regions. Per cycle the error is under 4 points, except one day of the daily full-history run, where the server tips into thrashing a day later than the model. The two runs with LLM summaries are off by up to 6 points, because their summarizer calls are not traced.
+- **Hints in the runtime's call order.** In the runtime's real orders (government calls grouped; LRCF's largest-first) the planned hints computed 1.17–1.58× the optimum (simulated); hints in observed dispatch order restore 1.00–1.05×, without any hook into the scheduler. On the real server (30 regions, full history, LRCF order) observed hints reach the oracle: 47% fewer tokens computed than LRU and a 24% shorter LLM stage under cache pressure. Against planned hints, 25% fewer tokens and 10% shorter. The simulator matches all three runs within 0.01 points of hit rate.
 - **Out-of-order arrival.** With 4 calls in flight our policy evicted history that was about to be used (simulated at 100 regions: 9% fewer tokens computed than LRU instead of 16%). `KV_GRACE` fixes it. On the real server it cut tokens computed by 5.4% and 4.8% at 100 regions (simulated 5.4% and 3.9%) and LLM time by 3.7% and 1.7%.
 - **The plugin.** Loaded in LRU mode it reproduces stock vLLM's counters exactly. In schedule-aware mode it raised the hit rate from 18.5% to 52.6% at a 9.6k pool. It cut full-history LLM time by 18–21% at 10 regions (32k and 64k pools) and 20% at 30 regions.
 - **Context policies.** At 30 regions, chunked runs within 1% of stateless prompts while carrying history. `window` and `summary` recompute most of every prompt.
