@@ -54,7 +54,10 @@ class FakePool:
                 (int(payload["fips"]) // 7 + payload["t"] // 7) % 4]
             n = COUNTIES[payload["fips"]]
             out = {"params": [1.0] * 28,
-                   "cf": {cf: {"total_mean": (100 + g) * n / 1e5} for cf, g in zip((1, 2, 3, 4), gaps)}}
+                   "cf": {cf: {"total_mean": (100 + g) * n / 1e5} for cf, g in zip((1, 2, 3, 4), gaps)},
+                   # the timing fields the real forecast returns (read by runtime.profiler)
+                   "epochs": payload["epochs"], "calib_s": 0.0, "cf_s": 0.0,
+                   "horizon": payload["horizon"], "iters": payload["iters"]}
         elif kind in ("GOV_DIRECTIVE", "REGIONAL"):
             out = run_llm_task(kind, payload, lambda srv: self.agents[own if srv is None else srv])
         elif kind == "SIM":
@@ -64,7 +67,8 @@ class FakePool:
             out = {"t_end": t + n, "ckpt": payload["ckpt_out"],
                    "daily_cases": {t + j: 10.0 + j + bump for j in range(n)},
                    "daily_cases_sd": {t + j: 1.0 for j in range(n)},
-                   "stage_counts": {"S": 1000.0 - t, "E": 5.0, "I": 3.0, "R": float(t), "V": 0.0}}
+                   "stage_counts": {"S": 1000.0 - t, "E": 5.0, "I": 3.0, "R": float(t), "V": 0.0},
+                   "n_worlds": payload.get("n_worlds", 1), "sim_s": 0.0}
         else:
             raise ValueError(kind)
         self.results.append({"tid": t_id, "wid": wid, "start": start, "end": time.time(), "out": out,
