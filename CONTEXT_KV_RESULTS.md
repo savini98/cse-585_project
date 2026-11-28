@@ -602,7 +602,7 @@ Table: [table_end_to_end.csv](context_kv_results/tables/table_end_to_end.csv).
 Code on branch `context-kv`. Commands (clarity3; the queues run every configuration above):
 
 ```
-python -m pytest tests/                                   # 49 tests, no GPU
+python -m pytest tests/                                   # 56 tests, no GPU
 bash scripts/c3_kv_queue.sh "A B C D E F G"               # real-server replays (RQ1-RQ4)
 bash scripts/c3_kv_queue2.sh "A2 F2 I"                    # 30-region baselines, fan-out, end to end
 bash scripts/c3_kv_queue3.sh                              # 1.5B model size and directive suite

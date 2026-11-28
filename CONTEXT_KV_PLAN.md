@@ -579,7 +579,7 @@ If time runs short, drop in this order:
 
 ### 10.1 What exists (branch `context-kv`)
 
-The file list is §6.1 and the flags are §6.2. Tests: `python -m pytest tests/` (49 tests; no GPU, torch or LLM
+The file list is §6.1 and the flags are §6.2. Tests: `python -m pytest tests/` (56 tests; no GPU, torch or LLM
 server needed).
 
 Changes to existing runtime files are opt-in. With default flags the request bodies are byte-identical

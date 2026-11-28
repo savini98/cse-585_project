@@ -9,7 +9,7 @@ Branch `context-kv`. What it adds, the design and the clarity3 results are in `C
 ## 0. Before anything
 
 ```
-.venv/bin/python -m pytest tests/                        # 49 tests, no GPU, a few seconds
+.venv/bin/python -m pytest tests/                        # 56 tests, no GPU, a few seconds
 .venv-llm/bin/python -c "import vllm; print(vllm.__version__)"
 ```
 
@@ -75,9 +75,18 @@ COUNTIES=$C PREFIX_CACHE=on KV_POLICY=sched TAG=ctx_ours \
 
 The team reports new strategies in pipelined mode: add `MODE=pipelined` (and compare against a FIFO
 pipelined run with the same flags). Once the scheduling branch (`milp`) is merged, add
-`STRATEGIES="fifo lrcf cycleplan"`; the context flags are independent of the strategy. A trial merge needed
-two one-line fixes in `lrcf.py` and `cycleplan.py` for `--llm-concurrency` (dispatch every offered
-resource); with them, every strategy gives identical epidemic outputs under every context setting.
+`STRATEGIES="fifo lrcf cycleplan"`; the context flags are independent of the strategy.
+
+## Merging with the scheduling branch
+
+This branch does not contain the scheduling work, but merges with it cleanly (checked against `milp` at
+f7abfc5): `git merge origin/milp` has no conflicts and changes none of its files, and all 56 tests pass
+on the result (they need scipy, which `requirements.txt` already pins). `tests/test_strategies_with_context.py`
+runs every strategy in `STRATEGIES`, so after the merge it checks lrcf, lpt, milp and cycleplan too:
+identical epidemic outputs with stateless prompts, chunked history with hints and prewarm, and LLM threads,
+in strict and pipelined mode. With `--llm-concurrency`, strategies that only hand out GPU and CPU workers
+get their LLM tasks dispatched by the orchestrator in planned call order (a strategy can take this over
+by setting `llm_resource = True` and handling the "llm" workers in `assign`).
 
 ## What to send back
 
