@@ -30,6 +30,7 @@ MAX_MODEL_LEN="${MAX_MODEL_LEN:-8192}"
 LLM_ARGS="${LLM_ARGS:-}"
 KV_POLICY="${KV_POLICY:-}"        # lru|sched|conv: KV eviction plugin (runtime/kv/vllm_patch.py); add --kv-hints to EXTRA
 KV_GRACE="${KV_GRACE:-0}"         # sched/conv: calls a planned call may arrive late; use 2 x --llm-concurrency
+VLLM_BIN="${VLLM_BIN:-.venv-llm/bin/vllm}"   # another vLLM install, e.g. 0.8.5 for the KV plugin (CONTEXT_KV_CLUSTER.md)
 KV_ENV=()
 if [ -n "$KV_POLICY" ]; then
   KV_ENV=(PYTHONPATH="$(pwd)/kvplugin" KV_POLICY="$KV_POLICY" KV_GRACE="$KV_GRACE")
@@ -48,7 +49,7 @@ nvidia-cuda-mps-control -d
 
 # GPUs are renumbered 0,1 inside the job
 for i in 0 1; do
-  env CUDA_VISIBLE_DEVICES=$i ${KV_ENV[@]+"${KV_ENV[@]}"} .venv-llm/bin/vllm serve Qwen/Qwen2.5-7B-Instruct --port $((8000 + i)) \
+  env CUDA_VISIBLE_DEVICES=$i ${KV_ENV[@]+"${KV_ENV[@]}"} "$VLLM_BIN" serve Qwen/Qwen2.5-7B-Instruct --port $((8000 + i)) \
       --gpu-memory-utilization "$GPU_MEM_UTIL" --max-model-len "$MAX_MODEL_LEN" --seed 0 $CACHE_ARGS $LLM_ARGS \
       > outputs/logs/vllm_${SLURM_JOB_ID}_gpu$i.log 2>&1 &
 done
@@ -56,7 +57,7 @@ trap 'kill $(jobs -p) 2>/dev/null || true; echo quit | nvidia-cuda-mps-control |
 for p in 8000 8001; do
   until curl -s localhost:$p/v1/models >/dev/null; do sleep 10; done
 done
-echo "[job] vLLM ready $(date)"
+echo "[job] vLLM ready $(date); vLLM $("$(dirname "$VLLM_BIN")/python" -c 'import vllm; print(vllm.__version__)' 2>/dev/null || echo unknown) ($VLLM_BIN)"
 if [ -n "$KV_POLICY" ] && ! grep -q "eviction policy" outputs/logs/vllm_${SLURM_JOB_ID}_gpu0.log; then
   echo "[job] the KV plugin did not load into this vLLM version (see the vLLM log); stopping"; exit 3
 fi

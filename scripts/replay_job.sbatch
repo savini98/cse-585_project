@@ -29,6 +29,7 @@ LLM_ARGS="${LLM_ARGS:---disable-log-requests}"
 KV_POLICY="${KV_POLICY:-}"              # lru|sched|conv: KV eviction plugin (runtime/kv/vllm_patch.py)
 KV_GRACE="${KV_GRACE:-0}"               # sched/conv: calls a planned call may arrive late; use 2 x --concurrency
 NUM_BLOCKS="${NUM_BLOCKS:-}"            # fixed KV pool (16-token blocks) for memory-pressure runs
+VLLM_BIN="${VLLM_BIN:-.venv-llm/bin/vllm}"   # another vLLM install, e.g. 0.8.5 for the KV plugin (CONTEXT_KV_CLUSTER.md)
 mkdir -p outputs/logs
 KV_ENV=()
 KV_LABEL=stock
@@ -46,7 +47,7 @@ else
   CACHE_ARGS="--no-enable-prefix-caching --enable-prompt-tokens-details"
 fi
 # dev mode exposes POST /reset_prefix_cache, used to start every replay with an empty cache
-env VLLM_SERVER_DEV_MODE=1 ${KV_ENV[@]+"${KV_ENV[@]}"} .venv-llm/bin/vllm serve Qwen/Qwen2.5-7B-Instruct --port 8000 \
+env VLLM_SERVER_DEV_MODE=1 ${KV_ENV[@]+"${KV_ENV[@]}"} "$VLLM_BIN" serve Qwen/Qwen2.5-7B-Instruct --port 8000 \
     --gpu-memory-utilization "$GPU_MEM_UTIL" --max-model-len "$MAX_MODEL_LEN" --seed 0 $CACHE_ARGS $LLM_ARGS \
     > outputs/logs/vllm_replay_${SLURM_JOB_ID}.log 2>&1 &
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
@@ -54,6 +55,7 @@ until curl -s localhost:8000/v1/models >/dev/null; do sleep 10; done
 KV_POOL=$(grep -ohE 'GPU KV cache size: [0-9,]+' outputs/logs/vllm_replay_${SLURM_JOB_ID}.log 2>/dev/null \
           | grep -oE '[0-9,]+$' | tr -d , | head -1 || true)
 echo "[job] vLLM ready $(date); KV pool ${KV_POOL:-unknown} tokens; prefix cache $PREFIX_CACHE; KV policy $KV_LABEL"
+echo "[job] vLLM $("$(dirname "$VLLM_BIN")/python" -c 'import vllm; print(vllm.__version__)' 2>/dev/null || echo unknown) ($VLLM_BIN)"
 if [ -n "$KV_POLICY" ] && ! grep -q "eviction policy" outputs/logs/vllm_replay_${SLURM_JOB_ID}.log; then
   echo "[job] the KV plugin did not load into this vLLM version (see the log); stopping"; exit 3
 fi

@@ -17,10 +17,28 @@ The KV eviction plugin (`KV_POLICY=...`) was built and tested on **vLLM 0.8.5** 
 the job checks that the plugin loaded and stops with "the KV plugin did not load" if it did not. Context
 policies (`--context ...`) need no plugin and work with any vLLM.
 
+**If the version above is not 0.8.5**, install 0.8.5 once next to the team's environment (about 10 GB, on
+Turbo because of the home quota):
+
+```
+module load python/3.11.5
+python -m venv /nfs/turbo/coe-alrodri/pkbiswas/cse585/venv-vllm085
+/nfs/turbo/coe-alrodri/pkbiswas/cse585/venv-vllm085/bin/pip install vllm==0.8.5
+export VLLM_BIN=/nfs/turbo/coe-alrodri/pkbiswas/cse585/venv-vllm085/bin/vllm
+```
+
+With `VLLM_BIN` exported, `sbatch` passes it to every job below, and the jobs serve with that vLLM. Every job
+log prints the vLLM version it used. Rules:
+- **E1 (§1) uses the team's vLLM**, because it must reproduce the baseline's LLM outputs exactly. Its
+  command starts with `env -u VLLM_BIN` for that.
+- **§2–§4 all use the same `VLLM_BIN`**, stock runs included, so stock and ours are compared on one vLLM.
+- In §4, also run the stock line `COUNTIES=$C TAG=ctx_e1v sbatch scripts/runtime_job.sbatch` with
+  `VLLM_BIN` set, and compare the context runs against `fifo_strict_ctx_e1v` instead of `fifo_strict_ctx_e1`.
+
 ## 1. E1: default flags reproduce the baseline (2 GPUs, about 25 min)
 
 ```
-COUNTIES=$(paste -sd, counties_10.txt) STRATEGIES=fifo TAG=ctx_e1 sbatch scripts/runtime_job.sbatch
+env -u VLLM_BIN COUNTIES=$(paste -sd, counties_10.txt) STRATEGIES=fifo TAG=ctx_e1 sbatch scripts/runtime_job.sbatch
 .venv/bin/python scripts/compare_runs.py baselines/fifo_strict_10cty_w30 outputs/runtime/fifo_strict_ctx_e1
 ```
 
@@ -93,4 +111,5 @@ by setting `llm_resource = True` and handling the "llm" workers in `assign`).
 ## What to send back
 
 The folders `outputs/replay/<tag>_*` (summary.json, cycles.csv, requests.jsonl.gz; 1–11 MB each),
-`outputs/runtime/<run>/` without `ckpt/`, and the `outputs/logs/` files of failed jobs.
+`outputs/runtime/<run>/` without `ckpt/`, the job logs `outputs/logs/*.out` (small; each records the vLLM
+version it used), and the vLLM logs of failed jobs.
