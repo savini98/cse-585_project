@@ -132,6 +132,7 @@ def main():
         if a.profile_init:
             prof.load(a.profile_init)
         sched = STRATEGIES[a.strategy]()
+        sched.seed = a.seed
         if hasattr(sched, "time_limit"):
             sched.time_limit = a.milp_time_limit
             sched.milp_gpu = a.milp_gpu

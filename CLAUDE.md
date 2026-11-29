@@ -89,7 +89,7 @@ runtime/
   schedulers/
     base.py          Scheduler.pick(ready_tasks, free_resources) -> assignments
     sequential.py    baseline 0: one task at a time, county order
-    fifo.py          baseline 1: FIFO by ready time per resource type
+    fifo.py          baseline 1: FIFO by ready time per resource type (ties: random county order)
     lrcf.py          lrcf: ready task with the longest remaining chain (est + longest dependent chain, profiled)
                      -> the worker freed first; lpt: same by own est only. No estimates -> FIFO order
     milp.py          rolling min-makespan MILP (HiGHS via scipy) for the CPU slots, re-solved with current

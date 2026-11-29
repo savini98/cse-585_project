@@ -1,0 +1,5 @@
+horizon_days,method,run,total_s,mean_cycle_makespan_s,pct_less_than_baseline,gpu_util,cpu_util,forecast_wait_mean_s,sim_wait_mean_s,peak_gpu_mem_gb_abm,epi_identical_to_baseline
+28,Baseline (FIFO),fifo_strict_10cty_w30,1136.7743,284.1894,0.0,0.4446,0.4793,45.2111,31.0021,20.9812,True
+28,LRCF,lrcf_pipelined_p10,910.3973,227.5945,19.914,0.6394,0.6265,27.909,81.4494,21.0637,True
+28,MILP,milp_pipelined_p10,915.4181,228.8484,19.4723,0.631,0.6267,27.6711,81.1223,21.0908,True
+28,Cycleplan,cycleplan_pipelined_p10,851.6023,212.8937,25.0861,0.7136,0.6803,19.5396,55.1717,21.0726,True
