@@ -1,0 +1,13 @@
+n_counties,method,run,total_s,mean_cycle_makespan_s,pct_less_than_baseline,gpu_util,cpu_util,forecast_wait_mean_s,sim_wait_mean_s,peak_gpu_mem_gb_abm,epi_identical_to_baseline
+10,Baseline (FIFO),fifo_strict_10cty_w30,1136.7743,284.1894,0.0,0.4446,0.4793,45.2111,31.0021,20.9812,True
+10,LRCF,lrcf_pipelined_p10,910.3973,227.5945,19.914,0.6394,0.6265,27.909,81.4494,21.0637,True
+10,MILP,milp_pipelined_p10,915.4181,228.8484,19.4723,0.631,0.6267,27.6711,81.1223,21.0908,True
+10,Cycleplan,cycleplan_pipelined_p10,851.6023,212.8937,25.0861,0.7136,0.6803,19.5396,55.1717,21.0726,True
+15,Baseline (FIFO),fifo_strict_p15,1638.0214,409.4977,0.0,0.4606,0.5102,75.6358,65.5519,28.2305,True
+15,LRCF,lrcf_pipelined_p15,1353.1272,338.2757,17.3926,0.6623,0.6486,39.1838,134.9294,28.3589,True
+15,MILP,milp_pipelined_p15,1343.8204,335.9472,17.9608,0.6636,0.6445,38.7617,133.3298,28.4334,True
+15,Cycleplan,cycleplan_pipelined_p15,1265.1587,316.2804,22.763,0.7369,0.6951,33.0275,91.8845,28.3885,True
+20,Baseline (FIFO),fifo_strict_p20,2254.7785,563.6865,0.0,0.454,0.4876,115.3362,131.282,35.5433,True
+20,LRCF,lrcf_pipelined_p20,1726.0003,431.4934,23.4514,0.6995,0.6658,50.5933,179.1552,35.533,True
+20,MILP,milp_pipelined_p20,1741.7654,435.4344,22.7523,0.7022,0.6663,52.2925,181.2486,35.625,True
+20,Cycleplan,cycleplan_pipelined_p20,1633.5804,408.3862,27.5503,0.7622,0.7055,49.711,125.3104,35.6235,True

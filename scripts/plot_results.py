@@ -8,6 +8,8 @@ Usage:
 --compare: the FIFO run is the baseline ("Baseline (FIFO)"); every other run is compared against it. Runs with
 different numbers of cycles (horizon ablation) are matched to the baseline of the same horizon; a
 horizon ablation then gets one figure per metric covering all horizons (cmp1-4) plus cmp5 (mean cycle makespan vs horizon).
+--by counties groups by number of counties instead (county ablation, same horizon): same figures, cmp5 is
+cmp5_counties_makespan.png (mean cycle makespan vs number of counties).
 
 Reads only the raw run outputs (trace.csv, summary.json, run_config.json, decisions_/epi_/stages_<fips>);
 never modifies them. Works for strict and pipelined runs (stage spans may overlap in pipelined mode).
@@ -22,6 +24,7 @@ import re
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.patches
 import numpy as np
 import pandas as pd
 
@@ -323,7 +326,7 @@ def run_info(run):
           for f in fips}
     return {"run": os.path.basename(os.path.normpath(run)), "strategy": s, "warm": warm, "label": label,
             "color": METHOD_COLOR.get(s, "k"), "hatch": "//" if warm else None,
-            "cycles": int(summ["cycles"]), "days": int(summ["cycles"]) * int(summ.get("period", 7)),
+            "counties": len(fips), "cycles": int(summ["cycles"]), "days": int(summ["cycles"]) * int(summ.get("period", 7)),
             "summ": summ, "tr": tr, "cyc": per_cycle(tr, summ), "fp": fp}
 
 
@@ -413,17 +416,25 @@ def cmp_horizon_fig(out, groups):
         ax.plot([p[0] for p in pts], [p[1] for p in pts], marker="o", ms=4, lw=1.2, color=r0["color"],
                 ls="--" if warm else "-", label=r0["label"])
     ax.set_xticks(sorted(groups))
-    ax.set_xlabel("horizon (simulated days)")
+    ax.set_xlabel(G["xlabel"])
     ax.set_ylabel("mean cycle makespan (s)")
     ax.set_ylim(bottom=0)
-    ax.set_title("Mean cycle makespan vs horizon")
+    ax.set_title(G["title"])
     ax.legend(fontsize=7, frameon=False, loc="lower left")
     fig.tight_layout()
-    fig.savefig(os.path.join(out, "cmp5_horizon_makespan.png"), dpi=160)
+    fig.savefig(os.path.join(out, G["cmp5"]), dpi=160)
     plt.close(fig)
 
 
 HORIZON_LS = ["-", "--", ":", "-."]
+# what the ablation groups runs by: run_info key, column name, tick unit, axis label, cmp5 title/file
+GROUPINGS = {
+    "horizon": {"key": "days", "col": "horizon_days", "unit": "days", "xlabel": "horizon (simulated days)",
+                "title": "Mean cycle makespan vs horizon", "cmp5": "cmp5_horizon_makespan.png"},
+    "counties": {"key": "counties", "col": "n_counties", "unit": "counties", "xlabel": "number of counties",
+                 "title": "Mean cycle makespan vs number of counties", "cmp5": "cmp5_counties_makespan.png"},
+}
+G = GROUPINGS["horizon"]
 
 
 def _grouped(ax, groups, keys, val, hatch=None, off=0.0, width=None, label_pct=None):
@@ -445,8 +456,8 @@ def _grouped(ax, groups, keys, val, hatch=None, off=0.0, width=None, label_pct=N
                 if p is not None:
                     ax.text(x, v, p, ha="center", va="bottom", fontsize=6)
     ax.set_xticks(range(len(days)))
-    ax.set_xticklabels([f"{d} days" for d in days])
-    ax.set_xlabel("horizon (simulated days)")
+    ax.set_xticklabels([f"{d} {G['unit']}" for d in days])
+    ax.set_xlabel(G["xlabel"])
 
 
 def cmp_figs_horizons(out, groups):
@@ -485,7 +496,7 @@ def cmp_figs_horizons(out, groups):
             lab = r["label"]
             c = r["cyc"]
             ax.plot(c["cycle"], c["makespan_s"], marker="o", ms=2.5, lw=1.2, color=r["color"],
-                    ls=HORIZON_LS[i % len(HORIZON_LS)], label=f"{d} days")
+                    ls=HORIZON_LS[i % len(HORIZON_LS)], label=f"{d} {G['unit']}")
         ax.set_title(lab, fontsize=9)
         ax.legend(fontsize=7, frameon=False, loc="lower right")
     for ax in axes.flat[nm:]:
@@ -531,12 +542,107 @@ def cmp_figs_horizons(out, groups):
     plt.close(fig)
 
 
-def compare(run_dirs, out):
+def _by_method(ax, groups, keys, val, label=None):
+    """Bars grouped by method (x), one bar per group value (horizon or county count), shaded light -> dark."""
+    days = sorted(groups)
+    n = len(days)
+    w = 0.8 / n
+    alphas = np.linspace(0.35, 1.0, n)
+    for j, d in enumerate(days):
+        for i, k in enumerate(keys):
+            r = next((r for r in groups[d] if (r["strategy"], r["warm"]) == k), None)
+            if r is None:
+                continue
+            x = i + (j - (n - 1) / 2) * w
+            v = val(r)
+            ax.bar(x, v, w, color=r["color"], alpha=alphas[j], edgecolor="white", linewidth=0.4)
+            if label is not None:
+                t = label(r, d)
+                if t is not None:
+                    ax.text(x, v, t, ha="center", va="bottom", fontsize=6)
+    ax.set_xticks(range(len(keys)))
+    ax.set_xticklabels([METHOD_LABEL.get(k[0], k[0]) + (" (warm)" if k[1] else "") for k in keys])
+    ax.set_xlabel("method")
+    handles = [matplotlib.patches.Patch(color="0.3", alpha=a, label=f"{d} {G['unit']}") for d, a in zip(days, alphas)]
+    return handles
+
+
+def cmp_figs_by_method(out, groups):
+    """Same metrics as cmp1/3/4/5 with the methods on the x axis (files *_by_method.png)."""
+    keys = sorted({(r["strategy"], r["warm"]) for g in groups.values() for r in g},
+                  key=lambda k: (METHOD_ORDER.index(k[0]) if k[0] in METHOD_ORDER else 99, k[1]))
+    days = sorted(groups)
+    base = {d: next((r for r in groups[d] if r["strategy"] == "fifo"), None) for d in days}
+
+    def pct(r, d):
+        b = base[d]
+        if b is None or r is b:
+            return None
+        return f"{100 * (1 - r['summ']['total_s'] / b['summ']['total_s']):.0f}%"
+    fig, ax = plt.subplots(figsize=(6.5, 3.8))
+    h = _by_method(ax, groups, keys, lambda r: r["summ"]["total_s"], label=pct)
+    ax.set_ylabel("total wall time (s)")
+    ax.set_title("Total wall time (% less than baseline above bars)")
+    ax.legend(handles=h, fontsize=7, frameon=False, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "cmp1_total_time_by_method.png"), dpi=160)
+    plt.close(fig)
+
+    fig, axes = plt.subplots(2, 1, figsize=(6.5, 5.6), sharex=True, sharey=True)
+    for ax, res, name in ((axes[0], "gpu", "GPU"), (axes[1], "cpu", "CPU")):
+        h = _by_method(ax, groups, keys, lambda r, res=res: r["summ"]["utilization"][res],
+                       label=lambda r, d, res=res: f"{r['summ']['utilization'][res]:.2f}")
+        ax.set_ylim(0, 1)
+        ax.set_ylabel(f"{name} utilisation\n(busy / capacity)")
+        ax.set_title(f"{name} utilisation", fontsize=9)
+    axes[0].set_xlabel("")
+    axes[0].legend(handles=h, fontsize=7, frameon=False, loc="upper left", ncol=len(days))
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "cmp3_utilisation_by_method.png"), dpi=160)
+    plt.close(fig)
+
+    fig, axes = plt.subplots(2, 1, figsize=(6.5, 5.6), sharex=True, sharey=True)
+    for ax, kind in ((axes[0], "GOV_FORECAST"), (axes[1], "SIM")):
+        w = lambda r, kind=kind: r["tr"][r["tr"].kind == kind]["wait"].mean()
+        h = _by_method(ax, groups, keys, w, label=lambda r, d, w=w: f"{w(r):.0f}")
+        ax.set_ylabel("mean queue wait\n= start − ready (s)")
+        ax.set_title(KIND_LABEL[kind], fontsize=9)
+    axes[0].set_ylim(0, axes[0].get_ylim()[1] * 1.15)
+    axes[0].set_xlabel("")
+    axes[0].legend(handles=h, fontsize=7, frameon=False, loc="upper right", ncol=len(days))
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, "cmp4_queue_wait_by_method.png"), dpi=160)
+    plt.close(fig)
+
+    # mean cycle makespan: methods on x, one line per group value
+    fig, ax = plt.subplots(figsize=(5.5, 3.6))
+    for j, d in enumerate(days):
+        ys = [next((r["summ"]["mean_cycle_makespan_s"] for r in groups[d] if (r["strategy"], r["warm"]) == k), np.nan)
+              for k in keys]
+        ax.plot(range(len(keys)), ys, marker="o", ms=4, lw=1.2, color="0.2", ls=HORIZON_LS[j % len(HORIZON_LS)],
+                label=f"{d} {G['unit']}")
+        for i, k in enumerate(keys):
+            ax.plot(i, ys[i], "o", ms=5, color=METHOD_COLOR.get(k[0], "k"))
+    ax.set_xticks(range(len(keys)))
+    ax.set_xticklabels([METHOD_LABEL.get(k[0], k[0]) + (" (warm)" if k[1] else "") for k in keys])
+    ax.set_xlabel("method")
+    ax.set_ylabel("mean cycle makespan (s)")
+    ax.set_ylim(bottom=0)
+    ax.set_title("Mean cycle makespan by method")
+    ax.legend(fontsize=7, frameon=False, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(out, G["cmp5"].replace(".png", "_by_method.png")), dpi=160)
+    plt.close(fig)
+
+
+def compare(run_dirs, out, by="horizon"):
+    global G
+    G = GROUPINGS[by]
     os.makedirs(out, exist_ok=True)
     runs = [run_info(r) for r in run_dirs]
     groups = {}
     for r in runs:
-        groups.setdefault(r["days"], []).append(r)
+        groups.setdefault(r[G["key"]], []).append(r)
     rows = []
     for days, g in sorted(groups.items()):
         g.sort(key=lambda r: (METHOD_ORDER.index(r["strategy"]) if r["strategy"] in METHOD_ORDER else 99, r["warm"]))
@@ -545,7 +651,7 @@ def compare(run_dirs, out):
             cmp_figs(out, g, base, "")
         for r in g:
             s = r["summ"]
-            rows.append({"horizon_days": days, "method": r["label"], "run": r["run"], "total_s": s["total_s"],
+            rows.append({G["col"]: days, "method": r["label"], "run": r["run"], "total_s": s["total_s"],
                          "mean_cycle_makespan_s": s["mean_cycle_makespan_s"],
                          "pct_less_than_baseline": (100 * (1 - s["total_s"] / base["summ"]["total_s"])
                                                     if base is not None else np.nan),
@@ -557,6 +663,7 @@ def compare(run_dirs, out):
     if len(groups) > 1:
         cmp_figs_horizons(out, groups)
         cmp_horizon_fig(out, groups)
+        cmp_figs_by_method(out, groups)
     pd.DataFrame(rows).round(4).to_csv(os.path.join(out, "comparison.csv"), index=False)
     print(f"-> {out}")
     for p in sorted(glob.glob(os.path.join(out, "*"))):
@@ -568,9 +675,11 @@ def main():
     ap.add_argument("run_dir", nargs="+")
     ap.add_argument("--compare", action="store_true", help="compare the given runs instead of one run")
     ap.add_argument("--out", default=None, help="--compare: output folder (default outputs/runtime/compare)")
+    ap.add_argument("--by", choices=sorted(GROUPINGS), default="horizon",
+                    help="--compare: group runs by horizon (default) or number of counties")
     a = ap.parse_args()
     if a.compare:
-        compare(a.run_dir, a.out or os.path.join("outputs", "runtime", "compare"))
+        compare(a.run_dir, a.out or os.path.join("outputs", "runtime", "compare"), a.by)
         return
     run = a.run_dir[0]
     out = os.path.join(run, "results")
