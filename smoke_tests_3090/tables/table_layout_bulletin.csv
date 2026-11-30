@@ -1,0 +1,15 @@
+variant,replay,llm_stage_s,prompt_tokens_k,srv_hit_rate,computed_tokens_k
+"30 regions x 8 cycles, no history, bulletin off",kvG_bul_off_none_cacheon,319.9,132,0.438,74
+  bulletin first (shared prefix),kvG_bul_first_none_cacheon,309.9,228,0.635,83
+  bulletin last,kvG_bul_last_none_cacheon,312.1,228,0.635,83
+  bulletin auto,kvG_bul_auto_none_cacheon,309.7,228,0.635,83
+"30 regions x 8 cycles, chunked, bulletin off",kvG_bul_off_chunked_cacheon,324.1,359,0.666,120
+  bulletin first,kvG_bul_first_chunked_cacheon,334.4,443,0.521,212
+  bulletin last,kvG_bul_last_chunked_cacheon,354.2,442,0.447,244
+  bulletin auto,kvG_bul_auto_chunked_cacheon,354.4,442,0.447,244
+"10 regions x 22 cycles, full history, turns layout",c3_r10c22fix_full_cacheon,313.1,1105,0.927,80
+  inline layout (history in one message),kvG_inline_full_cacheon,533.0,1087,0.048,1035
+"10 regions x 22 cycles, chunked, template summary",c3_r10c22fix_chunked_cacheon,318.4,788,0.849,119
+  LLM summary,kvG_llmsum_chunked_cacheon,432.5,778,0.789,164
+"10 regions x 22 cycles, rolling summary, template",c3_r10c22fix_summary_cacheon,373.8,503,0.186,409
+  LLM summary,kvG_llmsum_summary_cacheon,1583.3,509,0.173,421

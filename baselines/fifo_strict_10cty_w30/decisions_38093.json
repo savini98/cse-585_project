@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Stutsman County, all schools and workplaces must remain closed for the upcoming week to keep the forecasted cases within an acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 981.4235520422458,
+      "2": 827.7717941701411,
+      "3": 635.9530183374881,
+      "4": 483.6784209072589
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Stutsman County, all schools and workplaces must remain closed for the upcoming week to limit the forecasted cases to 601 per 100k, which is within the acceptable range of 500 cases per 100k.",
+    "cf_totals": {
+      "1": 203.18697971105576,
+      "2": 176.29235711693764,
+      "3": 132.12456846237183,
+      "4": 106.36633837223053
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "All schools and workplaces in Stutsman County must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 122.42712082266807,
+      "2": 110.42295309901237,
+      "3": 73.33315282464025,
+      "4": 61.48288468718528
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 3,
+    "agent_cf": 2,
+    "consistent": false,
+    "fallback": false,
+    "directive": "In Stutsman County, for the week starting December 14, 2020, we will close schools while keeping workplaces open. This option has the fewest closures while remaining within the acceptable range of cases per 100k.",
+    "cf_totals": {
+      "1": 75.80482751131058,
+      "2": 68.11341086626052,
+      "3": 46.14849987030029,
+      "4": 38.604995083808895
+    }
+  }
+]

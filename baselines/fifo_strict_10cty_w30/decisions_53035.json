@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Kitsap County, for the week starting November 23, 2020, close schools while keeping workplaces open to minimize disruptions and keep the number of cases per 100k within an acceptable range.",
+    "cf_totals": {
+      "1": 359.1594835370779,
+      "2": 254.12158200144768,
+      "3": 261.3317484855652,
+      "4": 159.8744058161974
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Kitsap County, all schools and workplaces must remain closed for the upcoming week to keep the forecasted cases within acceptable limits. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 4667.231547403335,
+      "2": 3553.0414512276648,
+      "3": 3133.551421535015,
+      "4": 2073.7665569067003
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Kitsap County, all schools and workplaces must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 1722.91949095726,
+      "2": 1256.4854885101317,
+      "3": 1244.4279258966444,
+      "4": 796.2676906228066
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Kitsap County, all schools and workplaces must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 1128.893131260574,
+      "2": 825.0626908823848,
+      "3": 815.9829251512886,
+      "4": 520.8417229458689
+    }
+  }
+]

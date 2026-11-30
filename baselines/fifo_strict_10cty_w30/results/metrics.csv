@@ -1,0 +1,2 @@
+run,strategy,mode,n_counties,n_worlds,cycles,gpus,cpu_workers,mean_cycle_makespan_s,total_s,gpu_util,cpu_util,mean_forecast_span_s,mean_sim_span_s,mean_sim_span_lower_bound_s,forecast_wait_mean_s,forecast_wait_max_s,sim_wait_mean_s,sim_wait_max_s,peak_gpu_mem_gb_abm,llm_prompt_tokens,llm_completion_tokens,regional_fallbacks,decision_consistency
+fifo_strict_10cty_w30,fifo,strict,10,30,4,2,2,284.1894,1136.7743,0.4446,0.4793,125.7628,155.6757,136.2195,45.2111,109.2494,31.0021,95.9897,20.9812,21758,2522,0,0.875

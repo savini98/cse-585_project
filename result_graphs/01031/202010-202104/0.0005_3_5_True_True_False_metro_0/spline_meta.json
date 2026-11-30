@@ -1,0 +1,21 @@
+{
+  "J": 26,
+  "degree": 3,
+  "lambda": 25.0,
+  "endpoint_lambda": 25.0,
+  "edf": 4.791611351687396,
+  "log_r_min": -2.3025850929940455,
+  "log_r_max": 1.6094379124341003,
+  "n_days": 196,
+  "num_weeks": 26,
+  "scored_only": false,
+  "spline_days": 182,
+  "spline_weeks": 26,
+  "eval": "weekly_midpoint",
+  "cond_B_w": 25710.90768609596,
+  "init_r": 2.5,
+  "param_snapshot_k": 20,
+  "epochs": 251,
+  "seed": 1073,
+  "loss_mode": "poisson"
+}

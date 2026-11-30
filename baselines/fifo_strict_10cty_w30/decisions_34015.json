@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 3,
+    "agent_cf": 2,
+    "consistent": false,
+    "fallback": false,
+    "directive": "In Gloucester County, for the week starting November 23, 2020, schools must remain closed while workplaces can remain open. This option limits closures to one while keeping the forecast cases per 100k within the acceptable range.",
+    "cf_totals": {
+      "1": 426.04328687787046,
+      "2": 330.69943475127224,
+      "3": 309.32448002099994,
+      "4": 215.50575979948047
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": false,
+    "work_closed": false,
+    "rule_cf": 1,
+    "agent_cf": 1,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Gloucester County should keep schools and workplaces open for the week starting November 30, as this option (64 cases per 100k) is within the acceptable range and requires no closures.",
+    "cf_totals": {
+      "1": 177.24451756477356,
+      "2": 142.35174563527107,
+      "3": 124.5017157793045,
+      "4": 90.59562891721725
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": false,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 3,
+    "consistent": false,
+    "fallback": false,
+    "directive": "Gloucester County should close all workplaces but keep schools open for the week starting December 7, 2020. This option minimizes closures while keeping forecasted cases within the acceptable range.",
+    "cf_totals": {
+      "1": 2043.612691473961,
+      "2": 1540.6213089585303,
+      "3": 1452.5164937376976,
+      "4": 963.7497935295105
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "In Gloucester County, all schools and workplaces must remain closed for the upcoming week to keep the forecasted cases within an acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 12934.827127367258,
+      "2": 9674.807623285054,
+      "3": 9350.958734172582,
+      "4": 6145.38854880929
+    }
+  }
+]

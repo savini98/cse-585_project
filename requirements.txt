@@ -1,0 +1,17 @@
+# Python 3.11. Pinned to the versions this package was tested with
+# (calibration + CF 7 reproduce the reference 01031 results byte for byte with these).
+# Install PyTorch for your CUDA version first if needed: https://pytorch.org/get-started/locally/
+torch==2.13.0
+torch-geometric==2.8.0.post1
+numpy==2.4.6
+pandas==3.0.3
+scipy==1.17.1
+matplotlib==3.10.9
+networkx==3.6.1
+PyYAML==6.0.3
+omegaconf==2.3.1
+python-dotenv==1.2.3
+tqdm==4.70.0
+requests==2.34.2                       # prepare_county.sh (Census, CDC, Delphi APIs)
+dask[dataframe]==2026.8.0              # agent_torch imports dask.dataframe, which needs pyarrow
+pyarrow==26.0.0

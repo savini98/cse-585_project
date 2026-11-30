@@ -1,0 +1,17 @@
+context,eviction,prewarm,N_at_5s,N_at_10s,N_at_20s
+chunked,lru,budget,55,84,>100
+chunked,lru,off,34,54,94
+chunked,sched,budget,55,84,>100
+chunked,sched,off,34,54,94
+full,lru,budget,14,19,29
+full,lru,off,12,16,23
+full,sched,budget,17,24,35
+full,sched,off,17,24,34
+none,lru,budget,73,>100,>100
+none,lru,off,73,>100,>100
+none,sched,budget,73,>100,>100
+none,sched,off,73,>100,>100
+stubbed,lru,budget,45,70,>100
+stubbed,lru,off,23,39,78
+stubbed,sched,budget,45,71,>100
+stubbed,sched,off,23,39,78

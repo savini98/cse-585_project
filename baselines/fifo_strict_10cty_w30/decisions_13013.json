@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": false,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 3,
+    "consistent": false,
+    "fallback": false,
+    "directive": "Barrow County, GA should close all workplaces for the upcoming week to limit the forecasted cases to 137 per 100k, which is within the acceptable range of 50.0 cases per 100k of the best option. Schools will remain open.",
+    "cf_totals": {
+      "1": 228.55858693420888,
+      "2": 166.5614778548479,
+      "3": 164.63800639510154,
+      "4": 104.62012157142163
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": false,
+    "rule_cf": 2,
+    "agent_cf": 2,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Barrow County, GA should close schools but keep workplaces open for the week starting 2020-11-30, as this option limits closures while staying within the acceptable range of forecasted cases.",
+    "cf_totals": {
+      "1": 135.53589782714846,
+      "2": 91.59368515014648,
+      "3": 107.47750930786133,
+      "4": 64.67310638427733
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": false,
+    "work_closed": false,
+    "rule_cf": 1,
+    "agent_cf": 1,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Barrow County, GA should keep schools and workplaces open for the week starting 2020-12-07, as this option minimizes closures while remaining within the acceptable range of cases per 100k.",
+    "cf_totals": {
+      "1": 75.28313885629177,
+      "2": 57.33825647830963,
+      "3": 57.10705383121967,
+      "4": 39.78464011847973
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Barrow County, GA should close both schools and workplaces for the next week to limit the forecasted cases to 331 per 100k, which is within the acceptable range of 50.0 cases per 100k of the best option.",
+    "cf_totals": {
+      "1": 575.3104592621326,
+      "2": 433.7684035539627,
+      "3": 387.22610900402066,
+      "4": 252.26068187355997
+    }
+  }
+]

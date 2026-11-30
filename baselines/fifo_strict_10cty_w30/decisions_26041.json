@@ -1,0 +1,70 @@
+[
+  {
+    "cycle": 0,
+    "t": 42,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Given the forecast, all schools and workplaces in Delta County must remain closed for the next 7 days to ensure the number of cases remains within acceptable limits. This option minimizes closures while keeping the case count below 500 cases per 100k over the next 14 days.",
+    "cf_totals": {
+      "1": 818.4871812164783,
+      "2": 666.1869987845421,
+      "3": 597.8169478476048,
+      "4": 449.49098512530327
+    }
+  },
+  {
+    "cycle": 1,
+    "t": 49,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Given the forecasts, closing both schools and workplaces in Delta County for the next week is the most appropriate action, as it results in the fewest closures while keeping the case count below the threshold. All schools and workplaces must be closed from November 30 to December 5.",
+    "cf_totals": {
+      "1": 436.37073320150375,
+      "2": 358.8148607611656,
+      "3": 313.6135854125023,
+      "4": 237.36617094278336
+    }
+  },
+  {
+    "cycle": 2,
+    "t": 56,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "Given the forecast, all schools and workplaces in Delta County must remain closed for the next week to keep the number of cases within acceptable limits. This option minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 589.6238040030003,
+      "2": 493.0115203857422,
+      "3": 417.2623544931412,
+      "4": 321.4845955848694
+    }
+  },
+  {
+    "cycle": 3,
+    "t": 63,
+    "school_closed": true,
+    "work_closed": true,
+    "rule_cf": 4,
+    "agent_cf": 4,
+    "consistent": true,
+    "fallback": false,
+    "directive": "All schools and workplaces in Delta County must remain closed for the upcoming week to limit the forecasted cases to within the acceptable range. This decision minimizes disruptions while ensuring public health safety.",
+    "cf_totals": {
+      "1": 359.9868011713028,
+      "2": 315.161470413208,
+      "3": 232.85747830867766,
+      "4": 188.51127816438677
+    }
+  }
+]
