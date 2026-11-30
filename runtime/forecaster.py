@@ -13,10 +13,8 @@ import time
 import numpy as np
 import torch
 
+from .cf import CF_LEVERS, CF_NAMES  # noqa: F401  (re-exported: other modules import them from here)
 from .sim_engine import NUM_WEEKS, CountySimulator
-
-CF_NAMES = {1: "all open", 2: "school closed, work open", 3: "school open, work closed", 4: "all closed"}
-CF_LEVERS = {1: (0, 0), 2: (1, 0), 3: (0, 1), 4: (1, 1)}   # (school_closed, work_closed)
 
 
 def _logit(p, eps=1e-6):

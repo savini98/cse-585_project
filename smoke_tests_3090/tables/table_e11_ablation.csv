@@ -1,0 +1,9 @@
+variant,replay,llm_stage_s,computed_tokens_k,srv_hit_rate,prewarm_tokens_k,max_prompt
+our method: chunked + schedule-aware eviction + prewarm,kvA_p32_sched_warm_chunked_cacheon,298.5,80,0.7881098213903285,295,1318
+- prewarm,kvA_p32_sched_chunked_cacheon,306.2,128,0.6620320855614973,0,1318
+- schedule-aware eviction (LRU),kvA_p32_stock_warm_chunked_cacheon,298.1,80,0.7881098213903285,295,1318
+"- both (chunked, LRU)",kvA_p32_stock_chunked_cacheon,306.0,128,0.6620320855614973,0,1318
+"- chunking (full history, ours + prewarm)",kvA_p32_sched_warm_full_cacheon,404.2,502,0.5454162551559868,359,6638
+"- chunking and ours (full history, LRU)",kvA_p32_stock_full_cacheon,497.6,955,0.13583940969700492,0,6638
+stubbed instead of chunked (ours),kvA_p32_sched_stubbed_cacheon,344.0,242,0.4289958860277312,0,1285
+no history at all,kvA_p32_stock_none_cacheon,302.8,66,0.4486419412656832,0,354

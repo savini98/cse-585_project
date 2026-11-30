@@ -19,10 +19,12 @@ class FIFOScheduler(Scheduler):
             perm = np.random.default_rng(self.seed).permutation(len(counties))
             self.pos = {c: int(i) for c, i in zip(counties, perm)}
         out = []
-        for res in ("gpu", "cpu"):
+        for res in free:                       # "gpu", "cpu" (and "llm" with --llm-concurrency)
             ws = list(free[res])
             queue = sorted((t for t in ready if t.resource == res),
                            key=lambda t: (t.ready_time, self.pos[t.county], t.order))
             for task, w in zip(queue, ws):
                 out.append((task, w))
         return out
+
+    llm_resource = True                        # hands out the "llm" workers itself (--llm-concurrency)

@@ -5,8 +5,32 @@ import os
 import numpy as np
 import pandas as pd
 
+from .server_metrics import load as load_snapshots
+from .server_metrics import overall_hit_rate
 
-def summarize(trace, pool_sizes, total_s, setup, counties, outdir, cfg):
+
+LLM_KINDS = ("GOV_DIRECTIVE", "REGIONAL")
+
+
+def _col(tr, name):
+    return tr[name] if name in tr else pd.Series(np.nan, index=tr.index)
+
+
+def llm_token_stats(tr):
+    """Prompt tokens sent, served from the prefix cache, and recomputed (prefill), over LLM tasks.
+    cached_tokens is None when the server does not report it (vLLM needs --enable-prompt-tokens-details)."""
+    llm = tr[tr.kind.isin(LLM_KINDS)]
+    prompt = _col(llm, "prompt_tokens").fillna(0)
+    cached = _col(llm, "cached_tokens")
+    reported = bool(cached.notna().any())
+    cached = cached.fillna(0)
+    total, hit = float(prompt.sum()), float(cached.sum())
+    return {"llm_cached_tokens_reported": reported, "llm_cached_tokens": int(hit),
+            "llm_prefill_tokens": int(total - hit),
+            "llm_token_hit_rate": (hit / total) if (reported and total) else None}
+
+
+def summarize(trace, pool_sizes, total_s, setup, counties, outdir, cfg, context=None):
     tr = pd.DataFrame(trace)
     tr["dur"] = tr["end"] - tr["start"]
     tr["wait"] = tr["start"] - tr["ready"]
@@ -17,9 +41,15 @@ def summarize(trace, pool_sizes, total_s, setup, counties, outdir, cfg):
     prev, rows = 0.0, []
     for k, e in sim_end.items():
         sub = tr[tr.cycle == k]
+        llm = sub[sub.kind.isin(LLM_KINDS)]
+        prompt = _col(llm, "prompt_tokens").fillna(0)
         rows.append({"cycle": k, "end_s": e, "makespan_s": e - prev,
                      **{f"{kind}_busy_s": sub[sub.kind == kind]["dur"].sum()
-                        for kind in ("GOV_FORECAST", "GOV_DIRECTIVE", "REGIONAL", "SIM")}})
+                        for kind in ("GOV_FORECAST", "GOV_DIRECTIVE", "REGIONAL", "SIM")},
+                     # first LLM call start to last LLM call end in this cycle
+                     "llm_stage_s": (llm["end"].max() - llm["start"].min()) if len(llm) else 0.0,
+                     "llm_prompt_tokens": int(prompt.sum()),
+                     "llm_prefill_tokens": int(prompt.sum() - _col(llm, "cached_tokens").fillna(0).sum())})
         prev = e
     cycles = pd.DataFrame(rows)
     cycles.to_csv(os.path.join(outdir, "cycles.csv"), index=False)
@@ -45,6 +75,11 @@ def summarize(trace, pool_sizes, total_s, setup, counties, outdir, cfg):
         "llm_completion_tokens": int(tr.get("completion_tokens", pd.Series(dtype=float)).fillna(0).sum()),
         "regional_fallbacks": int(tr.get("fallback", pd.Series(dtype=float)).fillna(False).astype(bool).sum()),
         "decision_consistency": float(np.mean([d["consistent"] for c in counties.values() for d in c.decisions])),
+        "mean_llm_stage_s": float(cycles["llm_stage_s"].mean()),
+        **llm_token_stats(tr),
+        # from the servers' prefix-cache counters; works when responses carry no cached-token count
+        "llm_server_hit_rate": overall_hit_rate(load_snapshots(os.path.join(outdir, "llm_metrics.jsonl"))),
+        "context": context or {"policy": cfg.get("context", "none")},
         "by_kind": by_kind.reset_index().to_dict(orient="records"),
         "estimate_error": est_err,
         "setup": setup, "config": cfg,

@@ -1,9 +1,13 @@
 """GovernmentAgent: (1) forecast — GPU calibration + CF1-4 per county; (2) directive — an LLM turns
 the county's forecast table (plus where the county stands among all regions) into a natural-language
-directive for the regional agent. The directive is plain text; the regional agent has to interpret it."""
+directive for the regional agent. The directive is plain text; the regional agent has to interpret it.
+
+`directive` is the original stateless call. `directive_messages` takes a message list built by
+runtime.context (system, past turns for this county, this week's turn); its last user message is
+exactly what `directive_user_prompt` returns."""
 import re
 
-from .forecaster import CF_NAMES, Forecaster
+from .cf import CF_NAMES
 
 GOV_SYSTEM = (
     "You are the state government's epidemic response officer. Each week you issue one short directive "
@@ -15,6 +19,10 @@ GOV_SYSTEM = (
     "Start with 'DIRECTIVE:'."
 )
 N_CLOSED = {1: 0, 2: 1, 3: 1, 4: 2}
+
+
+def gov_system_prompt(tol):
+    return GOV_SYSTEM.format(tol=tol)
 
 
 def forecast_table(cf, n_agents, tol):
@@ -36,6 +44,20 @@ def rule_choice(cf, n_agents, tol):
     return min(ok, key=lambda k: (N_CLOSED[k], per[k]))
 
 
+def directive_user_prompt(fips, name, n_agents, cf, horizon, rank, n_regions, date, tol):
+    return (f"County: {name} (FIPS {fips}), population {n_agents:,}. Week starting {date}.\n"
+            f"Forecast of reported cases over the next {horizon} days under each option:\n"
+            f"{forecast_table(cf, n_agents, tol)}\n"
+            f"Under all open, this county ranks {rank} of {n_regions} regions in forecast cases per 100k.\n"
+            f"Issue the directive for the next 7 days.")
+
+
+def extract_directive(text):
+    text = text.strip()
+    m = re.search(r"DIRECTIVE:\s*(.*)", text, re.S)
+    return (m.group(1) if m else text).strip()
+
+
 class GovernmentAgent:
     def __init__(self, llm=None, tol_per_100k=50.0):
         self.llm = llm
@@ -43,20 +65,21 @@ class GovernmentAgent:
 
     @staticmethod
     def forecast(cs, cases, t, epochs, init_params, ckpt, horizon, iters):
+        from .forecaster import Forecaster          # torch stack: imported only on the GPU worker
         fc = Forecaster(cs)
         params, cal = fc.calibrate(cases, t, epochs, init_params)
         cf, cfi = fc.counterfactuals(ckpt, t, params, horizon, iters)
         return {"params": params.tolist(), "cf": cf, **cal, **cfi}
 
     def directive(self, fips, name, n_agents, cf, horizon, rank, n_regions, date):
-        user = (f"County: {name} (FIPS {fips}), population {n_agents:,}. Week starting {date}.\n"
-                f"Forecast of reported cases over the next {horizon} days under each option:\n"
-                f"{forecast_table(cf, n_agents, self.tol)}\n"
-                f"Under all open, this county ranks {rank} of {n_regions} regions in forecast cases per 100k.\n"
-                f"Issue the directive for the next 7 days.")
-        out = self.llm.chat(GOV_SYSTEM.format(tol=self.tol), user, max_tokens=160)
-        text = out["text"].strip()
-        m = re.search(r"DIRECTIVE:\s*(.*)", text, re.S)
-        out["directive"] = (m.group(1) if m else text).strip()
+        user = directive_user_prompt(fips, name, n_agents, cf, horizon, rank, n_regions, date, self.tol)
+        out = self.llm.chat(gov_system_prompt(self.tol), user, max_tokens=160)
+        out["directive"] = extract_directive(out["text"])
         out["prompt"] = user
+        return out
+
+    def directive_messages(self, messages, **kw):
+        out = self.llm.chat_messages(messages, max_tokens=160, **kw)
+        out["directive"] = extract_directive(out["text"])
+        out["prompt"] = messages[-1]["content"]
         return out

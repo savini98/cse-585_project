@@ -7,6 +7,8 @@ simulation wall time** for many regions within a fixed CPU/GPU budget, then comp
 This file is the working plan + conventions. The epidemic model itself is documented in `README.md`
 (do not duplicate it here). Status markers: `[ ]` todo, `[~]` in progress, `[x]` done.
 
+Context and KV-cache management evaluation (arms, metrics, how to run): `CLAUDE-context-kv.md`.
+
 ---
 
 ## 1. Runtime flow (one sync cycle)
@@ -106,9 +108,24 @@ runtime/
                      estimate_error. --profile-alpha (0.5), --profile-init <earlier profile.json> to warm-start
   orchestrator.py    cycle loop: build task DAG, dispatch via scheduler, barrier, event trace
   metrics.py         aggregate the trace -> per-cycle makespan, queue wait, utilisation, peak GPU mem
+  context/           (context-kv branch) per-county conversation threads, context policies, compaction,
+                     prompt builder, KV budget; pure Python
+  kv/                (context-kv) KV-cache management: schedule hints, eviction queues, vLLM patch, and a
+                     vLLM-equivalent block-cache model for the simulator; pure Python
+  directives.py      (context-kv) history-dependent directive styles + ground truth (opt-in)
+  llm_fake.py        fake LLM with a simulated prefix cache (tests, dry runs)
+  cf.py, names.py    CF names/levers and county names (torch-free)
+kvplugin/sitecustomize.py   loads runtime.kv's eviction policy into vLLM when KV_POLICY is set (PYTHONPATH=kvplugin)
 run_runtime.py       CLI: --strategy {sequential,fifo,...} --counties ... --cycles --period --gpus --cpus
 scripts/runtime_job.sbatch   2-GPU job: MPS + one vLLM per GPU, then each strategy; scripts/compare_runs.py
 scripts/pkl_to_npz_networks.py   networkx .pkl -> .npz edge lists (verified identical; 34015 init 393 s -> seconds)
+scripts/llm_replay.py, scripts/replay_job.sbatch   LLM-only replay of a run (1 GPU), for the context/KV study
+scripts/kv_sim.py, directive_suite.py, plot_context.py   KV simulator, directive suite, figures (context/KV study)
+scripts/w4_synth.py  synthetic periodic workload (W4) through the KV simulator (CPU)
+scripts/hint_order.py  KV hints under the runtime's real call orders (FIFO grouped, LRCF) through the simulator (CPU)
+scripts/context_kv_eval.sh, context_kv_metrics.py   the context/KV evaluation (CLAUDE-context-kv.md) and its metrics
+smoke_tests_3090/    context/KV smoke tests on one RTX 3090 (clarity3): results, figures, tables, run scripts
+tests/               python -m pytest tests/  (no GPU/torch; golden request bodies, context layer, fake-pool runtime)
 outputs/runtime/<strategy>_<mode>_<tag>/   trace.jsonl/csv, cycles.csv, summary.json, epi_/stages_/decisions_<fips>
 outputs/runtime/_cache/   world warm-up checkpoints + government bootstrap calibrations (shared by all strategies)
 ```
@@ -182,7 +199,8 @@ Experiments (10 → 20 → 30 counties; 4 → more cycles):
 - [~] Step-by-step MILP (`milp`, `--milp-gpu`) — code + replay done (no gain over LRCF), real run pending
 - [~] Whole-cycle plan (`cycleplan`, pipelined) — code + replay + real-time solver check done, real run pending
 - [ ] MILP with memory/multi-resource constraints
-- [ ] + KV-cache / context management (peak GPU memory, regions supported, decision consistency)
+- [~] + KV-cache / context management (peak GPU memory, regions supported, decision consistency):
+      the evaluation is `CLAUDE-context-kv.md` (branch `context-kv`)
 - [ ] Correctness: identical epi outputs across all strategies for the same seed
 
 ## 4. Metrics (deck "success measures")
