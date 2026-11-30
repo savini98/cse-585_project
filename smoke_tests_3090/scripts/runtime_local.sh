@@ -2,11 +2,11 @@
 # End-to-end runtime runs on a single-GPU machine without Slurm or MPS (clarity3): one vLLM server and the
 # runtime's GPU forecasting worker share the GPU (vLLM gets GPU_MEM_UTIL of it), CPU workers as usual.
 #   CODE=~/repos/cse585-epiabm-base RT_PY=.venv-abm/bin/python TAG=e1_base ARGS="--counties 01031" \
-#     bash scripts/runtime_local.sh
+#     bash smoke_tests_3090/scripts/runtime_local.sh
 # PREFIX_CACHE on|off, KV_POLICY (eviction plugin), KV_GRACE (calls; 2 x LLM calls in flight), GPU_MEM_UTIL,
 # ARGS (extra run_runtime.py arguments).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 REPO=$(pwd)
 VLLM="${VLLM:-$HOME/miniconda3/envs/vllm_env/bin/vllm}"
 RT_PY="${RT_PY:-$REPO/.venv-abm/bin/python}"

@@ -8,10 +8,10 @@
 # planned hints 2,403k, observed hints 1,526k (oracle 1,525k).
 # Run from the repository root.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
-r() { env "$@" bash scripts/replay_local.sh || echo "[queue8] FAILED: $*"; }
+r() { env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue8] FAILED: $*"; }
 echo "[queue8] start $(date)"
 L="--call-layout grouped --burst-order size"
 D="REGIONS=30 CYCLES=22 POLICIES=full"

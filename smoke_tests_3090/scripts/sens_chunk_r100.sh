@@ -3,7 +3,7 @@
 # marks from the replies of the 100-region replay (recorded backend, exact token counts), then tokenize them
 # for scripts/kv_sim.py. CPU only; run from the repository root on a machine with the tokenizer.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 PY="${PY:-.venv-abm/bin/python}"
 REF="${REF:-outputs/replay/kvD_r100_stock_chunked_cacheon}"
 for h in 283 500 800 1200 1800 2600 4000; do

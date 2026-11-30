@@ -3,11 +3,11 @@
 # attempt stopped at day 27 when a full-history prompt passed the 8192-token limit), each policy separately
 # so one failure does not stop the others. Run from the repository root.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
-r() { env "$@" bash scripts/replay_local.sh || echo "[queue4] FAILED: $*"; }
-rt() { env "$@" bash scripts/runtime_local.sh || echo "[queue4] FAILED: $*"; }
+r() { env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue4] FAILED: $*"; }
+rt() { env "$@" bash smoke_tests_3090/scripts/runtime_local.sh || echo "[queue4] FAILED: $*"; }
 echo "[queue4] start $(date)"
 mv outputs/replay/kvE_daily_full_cacheon outputs/replay/kvE_daily_full_cacheon_overflow 2>/dev/null
 for pol in chunked stubbed full; do

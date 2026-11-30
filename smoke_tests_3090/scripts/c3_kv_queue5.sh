@@ -6,7 +6,7 @@
 # Both models go to RAM-backed /dev/shm instead of the nearly full disk and are deleted at the end.
 # Run from the repository root.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
 HF=~/miniconda3/envs/vllm_env/bin/huggingface-cli
@@ -14,7 +14,7 @@ SHM=/dev/shm/$USER-models
 export HF_HOME=$SHM/hf_home              # download caches (incl. the xet chunk cache) also stay in RAM
 mkdir -p "$SHM"
 trap 'rm -rf "$SHM"' EXIT
-r() { env "$@" bash scripts/replay_local.sh || echo "[queue5] FAILED: $*"; }
+r() { env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue5] FAILED: $*"; }
 get() { $HF download "$1" --local-dir "$SHM/$(basename "$1")" > /dev/null && echo "[queue5] downloaded $1"; }
 echo "[queue5] start $(date)"
 # --- H: two servers, sticky affinity vs any free server (1.5B model, 64k-token pool per server)

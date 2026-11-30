@@ -1,15 +1,15 @@
 #!/bin/bash
-# Second clarity3 queue (after scripts/c3_kv_queue.sh): stock-LRU 30-region baselines with the current
+# Second clarity3 queue (after smoke_tests_3090/scripts/c3_kv_queue.sh): stock-LRU 30-region baselines with the current
 # workload, the end-to-end runtime runs (E1, E2, E4, E9) and, if PHASES has H, the model-size / two-server
 # runs. Run from the repository root.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
 PHASES="${1:-A2 F2 I}"
 has() { [[ " $PHASES " == *" $1 "* ]]; }
-r() { env "$@" bash scripts/replay_local.sh || echo "[queue2] FAILED: $*"; }
-rt() { env "$@" bash scripts/runtime_local.sh || echo "[queue2] FAILED: $*"; }
+r() { env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue2] FAILED: $*"; }
+rt() { env "$@" bash smoke_tests_3090/scripts/runtime_local.sh || echo "[queue2] FAILED: $*"; }
 echo "[queue2] start $(date) phases: $PHASES"
 if has A2; then
   r REGIONS=30 CYCLES=22 POLICIES="full chunked" TAG=kvA_r30_stock

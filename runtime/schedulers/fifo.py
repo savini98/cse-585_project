@@ -5,7 +5,6 @@ from .base import Scheduler
 
 class FIFOScheduler(Scheduler):
     name = "fifo"
-    llm_resource = True                        # hands out the "llm" workers itself (--llm-concurrency)
 
     def assign(self, ready, free, busy_count):
         out = []
@@ -15,3 +14,5 @@ class FIFOScheduler(Scheduler):
             for task, w in zip(queue, ws):
                 out.append((task, w))
         return out
+
+    llm_resource = True                        # hands out the "llm" workers itself (--llm-concurrency)

@@ -7,6 +7,8 @@ simulation wall time** for many regions within a fixed CPU/GPU budget, then comp
 This file is the working plan + conventions. The epidemic model itself is documented in `README.md`
 (do not duplicate it here). Status markers: `[ ]` todo, `[~]` in progress, `[x]` done.
 
+Context and KV-cache management evaluation (arms, metrics, how to run): `CLAUDE-context-kv.md`.
+
 ---
 
 ## 1. Runtime flow (one sync cycle)
@@ -96,7 +98,7 @@ runtime/
   orchestrator.py    cycle loop: build task DAG, dispatch via scheduler, barrier, event trace
   metrics.py         aggregate the trace -> per-cycle makespan, queue wait, utilisation, peak GPU mem
   context/           (context-kv branch) per-county conversation threads, context policies, compaction,
-                     prompt builder, KV budget; pure Python. See CONTEXT_KV_PLAN.md
+                     prompt builder, KV budget; pure Python
   kv/                (context-kv) KV-cache management: schedule hints, eviction queues, vLLM patch, and a
                      vLLM-equivalent block-cache model for the simulator; pure Python
   directives.py      (context-kv) history-dependent directive styles + ground truth (opt-in)
@@ -110,8 +112,8 @@ scripts/llm_replay.py, scripts/replay_job.sbatch   LLM-only replay of a run (1 G
 scripts/kv_sim.py, directive_suite.py, plot_context.py   KV simulator, directive suite, figures (context/KV study)
 scripts/w4_synth.py  synthetic periodic workload (W4) through the KV simulator (CPU)
 scripts/hint_order.py  KV hints under the runtime's real call orders (FIFO grouped, LRCF) through the simulator (CPU)
-scripts/replay_local.sh, runtime_local.sh, c3_kv_queue*.sh   the same runs on a single-GPU machine (clarity3)
-scripts/scale_traces.sh, sens_chunk_r100.sh   recorded-backend traces for the simulator (CPU); results in CONTEXT_KV_RESULTS.md
+scripts/context_kv_eval.sh, context_kv_metrics.py   the context/KV evaluation (CLAUDE-context-kv.md) and its metrics
+smoke_tests_3090/    context/KV smoke tests on one RTX 3090 (clarity3): results, figures, tables, run scripts
 tests/               python -m pytest tests/  (no GPU/torch; golden request bodies, context layer, fake-pool runtime)
 outputs/runtime/<strategy>_<mode>_<tag>/   trace.jsonl/csv, cycles.csv, summary.json, epi_/stages_/decisions_<fips>
 outputs/runtime/_cache/   world warm-up checkpoints + government bootstrap calibrations (shared by all strategies)
@@ -174,7 +176,7 @@ Experiments (10 → 20 → 30 counties; 4 → more cycles):
 - [ ] LRCF greedy + pipelining across cycles
 - [ ] MILP with memory/multi-resource constraints
 - [~] + KV-cache / context management (peak GPU memory, regions supported, decision consistency):
-      plan, status and commands in `CONTEXT_KV_PLAN.md` (branch `context-kv`)
+      the evaluation is `CLAUDE-context-kv.md` (branch `context-kv`)
 - [ ] Correctness: identical epi outputs across all strategies for the same seed
 
 ## 4. Metrics (deck "success measures")

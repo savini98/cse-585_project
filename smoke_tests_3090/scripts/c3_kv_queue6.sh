@@ -6,10 +6,10 @@
 # Then two timing repeats of the headline 10-region comparison (the plan asked for repeats; one run each so far).
 # Run from the repository root.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
-r() { env "$@" bash scripts/replay_local.sh || echo "[queue6] FAILED: $*"; }
+r() { env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue6] FAILED: $*"; }
 echo "[queue6] start $(date)"
 D="REGIONS=100 CYCLES=22 KV_POLICY=sched KV_GRACE=8"
 r $D POLICIES=chunked EXTRA="--concurrency 4 --ctx-high-floor 800" TAG=kvD_r100_sched_g8_h800

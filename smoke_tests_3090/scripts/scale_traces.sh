@@ -4,7 +4,7 @@
 # then tokenize them for scripts/kv_sim.py. CPU only. Run from the repository root on a machine with the
 # tokenizer (clarity3: .venv-abm).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 PY="${PY:-.venv-abm/bin/python}"
 SRC="${SRC:-outputs/replay/kvD_r100_stock}"
 for pol in none full chunked stubbed; do

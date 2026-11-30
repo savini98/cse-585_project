@@ -1,5 +1,8 @@
 # Context and KV-cache management: implementation and evaluation plan
 
+> Smoke tests and sanity checks on one RTX 3090 (clarity3), made while developing the context and KV-cache
+> management. Not the evaluation.
+
 Status (2026-11-27): M1–M8 implemented; experiments run on clarity3 (one RTX 3090, vLLM 0.8.5). What
 could not be done here, and why, is listed in §6.3 and §10.7. Results: `CONTEXT_KV_RESULTS.md`. Written
 2026-11-23. Owner: Savini.
@@ -33,7 +36,7 @@ Status markers follow `CLAUDE.md`: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 ## 2. Where the runtime stands
 
-Measured from the committed run [baselines/fifo_strict_10cty_w30/](baselines/fifo_strict_10cty_w30/)
+Measured from the committed run [baselines/fifo_strict_10cty_w30/](../baselines/fifo_strict_10cty_w30/)
 (10 counties, 4 weekly cycles, 2 GPUs, FIFO, strict stages).
 
 | Fact | Value | Source |
@@ -42,10 +45,10 @@ Measured from the committed run [baselines/fifo_strict_10cty_w30/](baselines/fif
 | LLM stage per cycle (first LLM call start to last LLM call end) | 3.5 s | computed from `trace.csv` |
 | Government directive call | 344 prompt tokens, 50 output tokens, 0.545 s | `trace.csv` means |
 | Regional call | 199 prompt tokens, 13 output tokens, 0.153 s | `trace.csv` means |
-| History in either prompt | none | [runtime/gov_agent.py](runtime/gov_agent.py), [runtime/regional_agent.py](runtime/regional_agent.py) |
-| Prefix caching | off (`--no-enable-prefix-caching`) | [scripts/runtime_job.sbatch](scripts/runtime_job.sbatch) |
+| History in either prompt | none | [runtime/gov_agent.py](../runtime/gov_agent.py), [runtime/regional_agent.py](../runtime/regional_agent.py) |
+| Prefix caching | off (`--no-enable-prefix-caching`) | [scripts/runtime_job.sbatch](../scripts/runtime_job.sbatch) |
 | LLM servers | one vLLM per GPU, each with its own cache, `--gpu-memory-utilization 0.30`, `--max-model-len 8192` | same |
-| How LLM calls run | one at a time through the GPU worker that the scheduler picks | [runtime/resources.py](runtime/resources.py) |
+| How LLM calls run | one at a time through the GPU worker that the scheduler picks | [runtime/resources.py](../runtime/resources.py) |
 | Peak GPU memory of the forecasting worker | 21.0 GB | `summary.json` |
 | Simulated days available | 196 (14 burn-in + 182), first decision at day 42 | `README.md`, `run_runtime.py` |
 
@@ -341,16 +344,16 @@ Status: [x] done, [ ] planned.
 | [x] | `runtime/directives.py` (new) | history-dependent directive styles, ground truth (the planned `resolver.py`) |
 | [x] | `runtime/kv/` (new) | schedule hints, eviction queues (LRU, schedule-aware), simulator-only queues (oracle, KVFlow/CacheScout/Continuum/Mortis-like), vLLM-equivalent block cache with host tier, vLLM patch |
 | [x] | `kvplugin/sitecustomize.py` (new) | loads the eviction policy into every vLLM process when `KV_POLICY` is set |
-| [x] | [runtime/llm_client.py](runtime/llm_client.py) | message-list input, cached tokens, `/metrics` scrape, prefix-cache reset, optional hint and chat options |
-| [ ] | [runtime/llm_client.py](runtime/llm_client.py) | SGLang/Mortis backend switch (fork not available, D2) |
-| [x] | [runtime/regional_agent.py](runtime/regional_agent.py), [runtime/gov_agent.py](runtime/gov_agent.py) | prompt text in plain functions (unchanged strings); message-list entry points |
-| [x] | [runtime/orchestrator.py](runtime/orchestrator.py) | context store, affinity, burst order, LLM input log, metrics snapshots, KV hints, idle-time prewarm thread, directive styles, state bulletin |
-| [x] | [runtime/resources.py](runtime/resources.py), [runtime/tasks.py](runtime/tasks.py), [runtime/schedulers/fifo.py](runtime/schedulers/fifo.py) | opt-in `llm` resource: N LLM threads in the orchestrator process (`--llm-concurrency`) |
-| [x] | [runtime/metrics.py](runtime/metrics.py), [scripts/compare_runs.py](scripts/compare_runs.py) | LLM-stage time, prefill tokens, hit rate, context stats; decision agreement across policies |
-| [x] | [run_runtime.py](run_runtime.py) | flags below |
-| [x] | [scripts/runtime_job.sbatch](scripts/runtime_job.sbatch), [scripts/replay_job.sbatch](scripts/replay_job.sbatch) | `PREFIX_CACHE`, `GPU_MEM_UTIL`, `MAX_MODEL_LEN`, `LLM_ARGS`, `KV_POLICY`, `NUM_BLOCKS` |
+| [x] | [runtime/llm_client.py](../runtime/llm_client.py) | message-list input, cached tokens, `/metrics` scrape, prefix-cache reset, optional hint and chat options |
+| [ ] | [runtime/llm_client.py](../runtime/llm_client.py) | SGLang/Mortis backend switch (fork not available, D2) |
+| [x] | [runtime/regional_agent.py](../runtime/regional_agent.py), [runtime/gov_agent.py](../runtime/gov_agent.py) | prompt text in plain functions (unchanged strings); message-list entry points |
+| [x] | [runtime/orchestrator.py](../runtime/orchestrator.py) | context store, affinity, burst order, LLM input log, metrics snapshots, KV hints, idle-time prewarm thread, directive styles, state bulletin |
+| [x] | [runtime/resources.py](../runtime/resources.py), [runtime/tasks.py](../runtime/tasks.py), [runtime/schedulers/fifo.py](../runtime/schedulers/fifo.py) | opt-in `llm` resource: N LLM threads in the orchestrator process (`--llm-concurrency`) |
+| [x] | [runtime/metrics.py](../runtime/metrics.py), [scripts/compare_runs.py](../scripts/compare_runs.py) | LLM-stage time, prefill tokens, hit rate, context stats; decision agreement across policies |
+| [x] | [run_runtime.py](../run_runtime.py) | flags below |
+| [x] | [scripts/runtime_job.sbatch](../scripts/runtime_job.sbatch), [scripts/replay_job.sbatch](../scripts/replay_job.sbatch) | `PREFIX_CACHE`, `GPU_MEM_UTIL`, `MAX_MODEL_LEN`, `LLM_ARGS`, `KV_POLICY`, `NUM_BLOCKS` |
 | [x] | `scripts/llm_replay.py` | replay; hints, prewarm, warm-then-fan-out, request trace, recorded backend, new context options |
-| [x] | `scripts/replay_local.sh`, `scripts/runtime_local.sh`, `scripts/c3_kv_queue*.sh` | the clarity3 runs (one or more servers on one GPU; end-to-end runtime) |
+| [x] | `smoke_tests_3090/scripts/replay_local.sh`, `smoke_tests_3090/scripts/runtime_local.sh`, `smoke_tests_3090/scripts/c3_kv_queue*.sh` | the clarity3 runs (one or more servers on one GPU; end-to-end runtime) |
 | [x] | `runtime/llm_fake.py` | fake LLM with a simulated LRU prefix cache |
 | [x] | `scripts/kv_sim.py`, `scripts/rebuild_trace.py`, `scripts/fit_time_model.py` | simulator over recorded traces (policies, pools, orders, prewarm, servers), validation, time model |
 | [x] | `scripts/directive_suite.py` | E4 suite |
@@ -603,7 +606,7 @@ python scripts/llm_replay.py baselines/fifo_strict_10cty_w30 --backend fake --se
     --affinity sticky --fake-capacity 120000 --regions 100 --cycles 22 --context chunked --tag dry
 ```
 
-Cluster: the up-to-date run sheet, in order, is `CONTEXT_KV_CLUSTER.md`. The original first jobs (M0, E1, E2):
+Cluster: the evaluation to run is `../CLAUDE-context-kv.md`. The original first jobs (M0, E1, E2):
 
 ```
 # E1: default flags must reproduce the committed baseline (compare with scripts/compare_runs.py)
@@ -624,22 +627,22 @@ The replay job empties the prefix cache before each policy; if vLLM 0.34 does no
 clarity3 (one GPU, no Slurm), as run for `CONTEXT_KV_RESULTS.md`:
 
 ```
-bash scripts/c3_kv_queue.sh "A B C D E F G"     # policies, directive suite, pool sweep, 100 regions, daily,
+bash smoke_tests_3090/scripts/c3_kv_queue.sh "A B C D E F G"     # policies, directive suite, pool sweep, 100 regions, daily,
                                                 #   concurrency, layout / bulletin / LLM summaries
-bash scripts/c3_kv_queue2.sh "A2 F2 I"          # 30-region LRU baselines, fan-out, end to end (E1, E4, E9)
-bash scripts/c3_kv_queue3.sh                    # two servers (1.5B), model size (1.5B, 14B AWQ)
-bash scripts/c3_kv_queue4.sh                    # daily horizon again, chunk floor at 100 regions, E4 rule
-bash scripts/c3_kv_queue5.sh                    # two servers (1.5B, models in /dev/shm), 14B AWQ
-bash scripts/c3_kv_queue6.sh                    # KV_GRACE at 100 regions, 4 in flight; timing repeats
-bash scripts/c3_kv_queue7.sh                    # schedule-aware eviction with the 14B model (/dev/shm)
-bash scripts/c3_kv_queue8.sh                    # KV hints in the runtime's call order (LRCF, grouped)
-bash scripts/scale_traces.sh; bash scripts/sens_chunk_r100.sh    # recorded traces for the simulator (CPU)
+bash smoke_tests_3090/scripts/c3_kv_queue2.sh "A2 F2 I"          # 30-region LRU baselines, fan-out, end to end (E1, E4, E9)
+bash smoke_tests_3090/scripts/c3_kv_queue3.sh                    # two servers (1.5B), model size (1.5B, 14B AWQ)
+bash smoke_tests_3090/scripts/c3_kv_queue4.sh                    # daily horizon again, chunk floor at 100 regions, E4 rule
+bash smoke_tests_3090/scripts/c3_kv_queue5.sh                    # two servers (1.5B, models in /dev/shm), 14B AWQ
+bash smoke_tests_3090/scripts/c3_kv_queue6.sh                    # KV_GRACE at 100 regions, 4 in flight; timing repeats
+bash smoke_tests_3090/scripts/c3_kv_queue7.sh                    # schedule-aware eviction with the 14B model (/dev/shm)
+bash smoke_tests_3090/scripts/c3_kv_queue8.sh                    # KV hints in the runtime's call order (LRCF, grouped)
+bash smoke_tests_3090/scripts/scale_traces.sh; bash smoke_tests_3090/scripts/sens_chunk_r100.sh    # recorded traces for the simulator (CPU)
 python scripts/kv_sim.py "outputs/replay/kv*" --validate --out outputs/kv_sim/validate.csv   # own concurrency
 python scripts/plot_context.py
 ```
 
 One replay with the eviction plugin: `KV_POLICY=sched NUM_BLOCKS=2000 REGIONS=10 POLICIES=chunked
-EXTRA="--prewarm budget" TAG=mine bash scripts/replay_local.sh`. On the cluster, `KV_POLICY` and
+EXTRA="--prewarm budget" TAG=mine bash smoke_tests_3090/scripts/replay_local.sh`. On the cluster, `KV_POLICY` and
 `NUM_BLOCKS` are passed to `scripts/replay_job.sbatch` the same way.
 
 ### 10.3 Dry-run results (simulated, not measurements)

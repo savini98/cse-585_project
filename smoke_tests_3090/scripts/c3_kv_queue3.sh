@@ -3,11 +3,11 @@
 # sensitivity (E10) with Qwen2.5-14B-Instruct-AWQ. Each model is downloaded first and deleted afterwards,
 # because the disk is nearly full. Run from the repository root.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
 HF=~/miniconda3/envs/vllm_env/bin/huggingface-cli
-r() { env "$@" bash scripts/replay_local.sh || echo "[queue3] FAILED: $*"; }
+r() { env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue3] FAILED: $*"; }
 echo "[queue3] start $(date)"
 # --- H1: two servers, sticky affinity vs any free server (1.5B model, 64k-token pool per server)
 M=Qwen/Qwen2.5-1.5B-Instruct

@@ -3,14 +3,14 @@
 # each context policy against it (prefix cache emptied before each), stop the server. Same steps as
 # scripts/replay_job.sbatch.
 #   VLLM=~/miniconda3/envs/vllm_env/bin/vllm PY=.venv/bin/python GPU_MEM_UTIL=0.90 \
-#     RUN=baselines/fifo_strict_10cty_w30 REGIONS=30 CYCLES=22 TAG=c3_r30 bash scripts/replay_local.sh
+#     RUN=baselines/fifo_strict_10cty_w30 REGIONS=30 CYCLES=22 TAG=c3_r30 bash smoke_tests_3090/scripts/replay_local.sh
 # KV_POLICY=lru|sched|conv loads the eviction plugin into vLLM (kvplugin/, runtime/kv/vllm_patch.py) and
 # passes --kv-hints to the replay; KV_GRACE (calls, default 0) lets planned calls arrive that many positions
 # late (use 2 x --concurrency); NUM_BLOCKS fixes the KV pool (--num-gpu-blocks-override, 16 tokens each).
 # SCRIPT=scripts/directive_suite.py runs the directive suite instead of the replay (same arguments).
 # NSERVERS=2 starts that many servers on the one GPU (ports PORT, PORT+1, ...), each with GPU_MEM_UTIL.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 VLLM="${VLLM:-.venv-llm/bin/vllm}"
 PY="${PY:-.venv/bin/python}"
 MODEL="${MODEL:-Qwen/Qwen2.5-7B-Instruct}"

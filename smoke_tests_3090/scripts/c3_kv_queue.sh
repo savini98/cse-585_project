@@ -1,14 +1,14 @@
 #!/bin/bash
 # The context/KV experiment queue on clarity3 (one RTX 3090, Qwen2.5-7B-Instruct, vLLM 0.8.5).
-# CONTEXT_KV_PLAN.md §7.4 and §10.6. Each block starts its own vLLM server (scripts/replay_local.sh).
-# Run from the repository root:  setsid nohup bash scripts/c3_kv_queue.sh [phases] > outputs/logs/q.log 2>&1 &
+# CONTEXT_KV_PLAN.md §7.4 and §10.6. Each block starts its own vLLM server (smoke_tests_3090/scripts/replay_local.sh).
+# Run from the repository root:  setsid nohup bash smoke_tests_3090/scripts/c3_kv_queue.sh [phases] > outputs/logs/q.log 2>&1 &
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export VLLM=${VLLM:-~/miniconda3/envs/vllm_env/bin/vllm} PY=${PY:-.venv/bin/python}
 export RUN=${RUN:-baselines/fifo_strict_10cty_w30}
 PHASES="${1:-A B C D E F G}"
 r() {   # r <env assignments...>: one server start, one or more replays
-  env "$@" bash scripts/replay_local.sh || echo "[queue] FAILED: $*"
+  env "$@" bash smoke_tests_3090/scripts/replay_local.sh || echo "[queue] FAILED: $*"
 }
 has() { [[ " $PHASES " == *" $1 "* ]]; }
 echo "[queue] start $(date) phases: $PHASES"
