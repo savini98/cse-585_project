@@ -79,6 +79,8 @@ class Source:
         self.horizon, self.tol = cfg["forecast_days"], cfg["gov_tol"]
         self.counties = list(s["counties"])
         self.n_cycles = s["cycles"]
+        self.run_dir = run_dir
+        self._trace_start = None
         self.gov, self.reg = {}, {}
         path = os.path.join(run_dir, "llm_inputs.jsonl")
         if os.path.exists(path):
@@ -94,6 +96,17 @@ class Source:
         else:
             self._rebuild(run_dir)
             self.exact = False
+
+    def trace_start(self):
+        """{(cycle, county): start time of the run's GOV_DIRECTIVE call} from trace.csv (--burst-order trace)."""
+        if self._trace_start is None:
+            path = os.path.join(self.run_dir, "trace.csv")
+            if not os.path.exists(path):
+                raise SystemExit(f"--burst-order trace needs {path}")
+            t = pd.read_csv(path, dtype={"county": str})
+            t = t[t.kind == "GOV_DIRECTIVE"]
+            self._trace_start = {(int(c), f): float(st) for c, f, st in zip(t.cycle, t.county, t.start)}
+        return self._trace_start
 
     def _rebuild(self, run_dir):
         for f in self.counties:
@@ -237,6 +250,9 @@ class Replay:
             order.reverse()
         elif self.a.burst_order == "size":         # largest county first, as LRCF orders by simulation time
             order.sort(key=lambda i: (-self.wl.src.gov[(0, self.wl.regions[i][1])]["n_agents"], i))
+        elif self.a.burst_order == "trace":        # the run's own call order: its GOV_DIRECTIVE start times
+            st, kc = self.wl.src.trace_start(), k % self.wl.src.n_cycles
+            order.sort(key=lambda i: (st.get((kc, self.wl.regions[i][1]), float("inf")), i))
         return order
 
     def pos(self, k, i, role):
@@ -479,8 +495,9 @@ def main():
     ap.add_argument("--kv-pool-tokens", type=int, default=0, help="KV pool per server (vLLM start-up log)")
     ap.add_argument("--gpu-mem-util", type=float, default=0.30)
     ap.add_argument("--affinity", default="off", choices=["off", "sticky"])
-    ap.add_argument("--burst-order", default="fifo", choices=["fifo", "serpentine", "size"],
-                    help="size: largest county first (as the runtime's LRCF scheduler orders the regions)")
+    ap.add_argument("--burst-order", default="fifo", choices=["fifo", "serpentine", "size", "trace"],
+                    help="size: largest county first (as the runtime's LRCF scheduler orders the regions); "
+                         "trace: the input run's own order (its GOV_DIRECTIVE start times in trace.csv)")
     ap.add_argument("--call-layout", default="interleaved", choices=["interleaved", "grouped"],
                     help="grouped: every government call of a cycle, then every regional call (the runtime's order)")
     ap.add_argument("--hint-order", default="planned", choices=["planned", "observed"],

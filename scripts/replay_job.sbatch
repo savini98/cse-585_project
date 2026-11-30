@@ -30,6 +30,7 @@ KV_POLICY="${KV_POLICY:-}"              # lru|sched|conv: KV eviction plugin (ru
 KV_GRACE="${KV_GRACE:-0}"               # sched/conv: calls a planned call may arrive late; use 2 x --concurrency
 NUM_BLOCKS="${NUM_BLOCKS:-}"            # fixed KV pool (16-token blocks) for memory-pressure runs
 VLLM_BIN="${VLLM_BIN:-.venv-llm/bin/vllm}"   # another vLLM install, e.g. 0.8.5 for the KV plugin (CONTEXT_KV_CLUSTER.md)
+NGPU="${NGPU:-1}"                       # servers, one per GPU (ports 8000..); submit with --gres=gpu:$NGPU
 mkdir -p outputs/logs
 KV_ENV=()
 KV_LABEL=stock
@@ -47,23 +48,38 @@ else
   CACHE_ARGS="--no-enable-prefix-caching --enable-prompt-tokens-details"
 fi
 # dev mode exposes POST /reset_prefix_cache, used to start every replay with an empty cache
-env VLLM_SERVER_DEV_MODE=1 ${KV_ENV[@]+"${KV_ENV[@]}"} "$VLLM_BIN" serve Qwen/Qwen2.5-7B-Instruct --port 8000 \
-    --gpu-memory-utilization "$GPU_MEM_UTIL" --max-model-len "$MAX_MODEL_LEN" --seed 0 $CACHE_ARGS $LLM_ARGS \
-    > outputs/logs/vllm_replay_${SLURM_JOB_ID}.log 2>&1 &
+# server 0 logs to vllm_replay_<job>.log (as with one GPU), server i > 0 to vllm_replay_<job>_gpu<i>.log
+PORTS=""
+for ((i = 0; i < NGPU; i++)); do
+  LOG=outputs/logs/vllm_replay_${SLURM_JOB_ID}.log; [ "$i" -gt 0 ] && LOG=outputs/logs/vllm_replay_${SLURM_JOB_ID}_gpu$i.log
+  env CUDA_VISIBLE_DEVICES=$i VLLM_SERVER_DEV_MODE=1 ${KV_ENV[@]+"${KV_ENV[@]}"} "$VLLM_BIN" serve Qwen/Qwen2.5-7B-Instruct \
+      --port $((8000 + i)) --gpu-memory-utilization "$GPU_MEM_UTIL" --max-model-len "$MAX_MODEL_LEN" --seed 0 \
+      $CACHE_ARGS $LLM_ARGS > "$LOG" 2>&1 &
+  PIDS[$i]=$!
+  PORTS="${PORTS:+$PORTS,}$((8000 + i))"
+done
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-until curl -s localhost:8000/v1/models >/dev/null; do sleep 10; done
+for ((i = 0; i < NGPU; i++)); do
+  until curl -s localhost:$((8000 + i))/v1/models >/dev/null; do
+    kill -0 "${PIDS[$i]}" 2>/dev/null || { echo "[job] vLLM server $i exited during start-up (see its log); stopping"; exit 4; }
+    sleep 10
+  done
+done
 KV_POOL=$(grep -ohE 'GPU KV cache size: [0-9,]+' outputs/logs/vllm_replay_${SLURM_JOB_ID}.log 2>/dev/null \
           | grep -oE '[0-9,]+$' | tr -d , | head -1 || true)
-echo "[job] vLLM ready $(date); KV pool ${KV_POOL:-unknown} tokens; prefix cache $PREFIX_CACHE; KV policy $KV_LABEL"
+echo "[job] $NGPU vLLM server(s) ready $(date) on ports $PORTS; KV pool per server ${KV_POOL:-unknown} tokens; prefix cache $PREFIX_CACHE; KV policy $KV_LABEL"
 echo "[job] vLLM $("$(dirname "$VLLM_BIN")/python" -c 'import vllm; print(vllm.__version__)' 2>/dev/null || echo unknown) ($VLLM_BIN)"
-if [ -n "$KV_POLICY" ] && ! grep -q "eviction policy" outputs/logs/vllm_replay_${SLURM_JOB_ID}.log; then
-  echo "[job] the KV plugin did not load into this vLLM version (see the log); stopping"; exit 3
+if [ -n "$KV_POLICY" ]; then
+  for f in outputs/logs/vllm_replay_${SLURM_JOB_ID}.log outputs/logs/vllm_replay_${SLURM_JOB_ID}_gpu*.log; do
+    [ -f "$f" ] || continue
+    grep -q "eviction policy" "$f" || { echo "[job] the KV plugin did not load into this vLLM version ($f); stopping"; exit 3; }
+  done
 fi
 POOL_ARG=""
 [ -n "$KV_POOL" ] && POOL_ARG="--kv-pool-tokens $KV_POOL"
 
 for pol in $POLICIES; do
-  .venv/bin/python scripts/llm_replay.py "$RUN" --ports 8000 --regions "$REGIONS" --cycles "$CYCLES" \
+  .venv/bin/python scripts/llm_replay.py "$RUN" --ports "$PORTS" --regions "$REGIONS" --cycles "$CYCLES" \
       --context "$pol" --max-model-len "$MAX_MODEL_LEN" --gpu-mem-util "$GPU_MEM_UTIL" $POOL_ARG $EXTRA \
       --kv-policy "$KV_LABEL" --kv-grace "$KV_GRACE" --tag "${TAG}_${pol}_cache${PREFIX_CACHE}"
 done
