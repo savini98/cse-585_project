@@ -109,28 +109,29 @@ not claims.
 
 ### Methods
 
-Full description and the metric definitions: `CLAUDE-context-kv.md` (copied to `plots/context_kv/PLAN.md`).
+Full description and the metric definitions: `CLAUDE-context-kv.md` (copied to `plots/context_kv_16k/PLAN.md`).
 
 | arm | context in each prompt | KV cache | |
 |---|---|---|---|
 | 1 | `none`: this week only | stock vLLM (prefix caching, LRU eviction) | baseline |
 | 2 | `full`: every past week | stock vLLM | baseline |
-| 3 | `chunked`: full until a size limit, then old weeks folded into a short summary | stock vLLM | baseline |
+| 3 | `chunked`: full until a size limit, then old weeks folded into a short summary; the limit is set from the server's KV memory so all histories fit | stock vLLM | baseline |
 | 4 | `chunked` | **ours**: each request tells the server when that conversation is next called; the server evicts what is needed furthest in the future and warms up the next cycle's prompts between cycles | our method |
 
 Each arm replays the LLM calls (government directives + regional agents) of a Set A run without the epidemic
-model, on 2 GPUs with one vLLM 0.8.5 server each and 32k tokens of KV memory per server. Each county always
-goes to the same server, and calls are sent in the input run's own order. Input runs: the Baseline (FIFO) and
-the Cycleplan runs from both Set A ablations (10 runs × 4 arms = 40 jobs). No arm had a failed agent answer.
+model, on 2 GPUs with one vLLM 0.8.5 server each and 16k tokens of KV memory per server (1000 blocks of 16
+tokens, 0.92 GB; 1.84 GB for both servers). Each county always goes to the same server, and calls are sent in
+the input run's own order. Input runs: the Baseline (FIFO) and the Cycleplan runs from both Set A ablations
+(10 runs × 4 arms = 40 jobs). No arm had a failed agent answer.
 
 Metrics: LLM time per cycle, cache hit rate (vLLM's own counters, cycle calls only), KV memory needed (busiest
 cycle's prompt + answer tokens × 57,344 bytes), and arm 4's warm-up time (between cycles, not part of its
 LLM time).
 
-Figures: `plots/context_kv/` (one figure per metric and ablation, Baseline left, Cycleplan right). Tables:
-`plots/context_kv/context_kv_metrics.csv` and `context_kv_per_cycle.csv`.
+Figures: `plots/context_kv_16k/` (one figure per metric and ablation, Baseline left, Cycleplan right). Tables:
+`plots/context_kv_16k/context_kv_metrics.csv` and `context_kv_per_cycle.csv`.
 
-### Results (Baseline (FIFO) input runs; Cycleplan input runs are within 1 point)
+### Results (Baseline (FIFO) input runs; Cycleplan input runs are within about 1 point, except where noted)
 
 **Horizon (10 counties)**
 
@@ -138,48 +139,57 @@ Figures: `plots/context_kv/` (one figure per metric and ablation, Baseline left,
 |---|---|---|---|---|---|
 | 28 d | 1 none | 4.02 | 41.3 % | 0.35 | – |
 | | 2 full | 4.12 | 68.6 % | 1.08 | – |
-| | 3 chunked | 4.12 | 68.6 % | 1.08 | – |
-| | 4 chunked + ours | 4.13 | 68.9 % | 1.08 | 1.1 |
-| 56 d | 1 none | 3.80 | 43.6 % | 0.35 | – |
-| | 2 full | 4.11 | 82.0 % | 2.05 | – |
-| | 3 chunked | 4.13 | 75.4 % | 1.81 | – |
-| | 4 chunked + ours | 4.12 | 81.0 % | 1.81 | 3.1 |
+| | 3 chunked | 4.11 | 68.6 % | 1.08 | – |
+| | 4 chunked + ours | 4.12 | 68.9 % | 1.08 | 1.1 |
+| 56 d | 1 none | 3.77 | 43.6 % | 0.35 | – |
+| | 2 full | 4.12 | 78.5 % | 2.05 | – |
+| | 3 chunked | 4.20 | 65.2 % | 1.15 | – |
+| | 4 chunked + ours | 4.17 | 74.7 % | 1.15 | 3.1 |
 | 84 d | 1 none | 3.71 | 44.2 % | 0.35 | – |
-| | 2 full | 4.11 | 87.4 % | 3.02 | – |
-| | 3 chunked | 4.05 | 79.6 % | 2.18 | – |
-| | 4 chunked + ours | 4.03 | 84.8 % | 2.18 | 5.0 |
+| | 2 full | 4.46 | 40.1 % (Cycleplan 51.4 %) | 3.02 | – |
+| | 3 chunked | 4.06 | 65.7 % | 1.29 | – |
+| | 4 chunked + ours | 4.09 | 76.7 % | 1.28 | 5.1 |
 
 **Counties (28 days)**
 
 | counties | arm | LLM time per cycle (s) | cache hit rate | KV memory needed (GB) | warm-up (s) |
 |---|---|---|---|---|---|
-| 10 | 1 / 2 / 3 / 4 | 4.02 / 4.12 / 4.12 / 4.13 | 41.3 / 68.6 / 68.6 / 68.9 % | 0.35 / 1.08 / 1.08 / 1.08 | 1.1 |
-| 15 | 1 / 2 / 3 / 4 | 6.04 / 5.68 / 5.71 / 5.67 | 41.8 / 68.7 / 68.7 / 69.0 % | 0.52 / 1.61 / 1.61 / 1.61 | 1.7 |
-| 20 | 1 / 2 / 3 / 4 | 7.57 / 7.52 / 7.53 / 7.56 | 42.2 / 68.9 / 68.9 / 69.2 % | 0.70 / 2.16 / 2.16 / 2.16 | 2.2 |
+| 10 | 1 / 2 / 3 / 4 | 4.02 / 4.12 / 4.11 / 4.12 | 41.3 / 68.6 / 68.6 / 68.9 % | 0.35 / 1.08 / 1.08 / 1.08 | 1.1 |
+| 15 | 1 / 2 / 3 / 4 | 6.02 / 5.68 / 5.63 / 5.60 | 41.8 / 68.7 / 58.2 / 65.6 % | 0.52 / 1.61 / 1.24 / 1.24 | 1.9 |
+| 20 | 1 / 2 / 3 / 4 | 7.56 / 7.55 / 7.54 / 7.50 | 42.2 / 64.3 / 47.4 / 63.7 % | 0.70 / 2.16 / 1.56 / 1.56 | 2.8 |
 
 ### What the results claim
 
-1. **Keeping conversation history raises the cache hit rate from about 42 % to 69–87 %.** Each prompt starts
-   with the previous weeks' conversation, which the server already holds. The longer the horizon, the larger
-   that shared part (full history: 69 → 82 → 87 % at 28 / 56 / 84 days).
-2. **Chunked history needs less KV memory than full history, but loses hits on stock vLLM.** At 84 days it needs
-   2.18 GB instead of 3.02 GB (28 % less), and its hit rate is 8 points lower (79.6 vs 87.4 %): folding old
-   weeks into a summary changes the start of the prompt, so the server recomputes it.
-3. **Our KV management wins back most of that loss at the same memory.** With the same chunked prompts it reaches
-   81.0 / 84.8 % at 56 / 84 days, 5–6 points above stock vLLM and within 1–3 points of full history, while
-   keeping chunked's 28 % memory saving. Its warm-up costs 1–5 s per run, outside the LLM time.
-4. **The scheduler that produced the calls does not change any of this.** Baseline (FIFO) and Cycleplan inputs
-   give the same results within about 1 point, so the memory methods and Set A's scheduling can be used together.
-5. **None of the arms changes LLM time per cycle at this scale.** All four are within about 0.4 s of each other
-   (3.7–4.3 s at 10 counties, 7.5 s at 20). Prompts are at most about 1.2k tokens, so reading the prompt is a
-   small part of each call and generating the answer dominates. LLM time is also small next to the 213–564 s
-   cycle, so the memory work does not change Set A's wall times.
+1. **Keeping conversation history raises the cache hit rate from about 42 % to 64–79 %, but only while the
+   history fits in KV memory.** Each prompt starts with the previous weeks' conversation, which the server
+   already holds. Full history rises from 68.6 % at 28 days to 78.5 % at 56 days, then falls to 40.1 % at 84
+   days, below no history at all (44.2 %). At 84 days it needs 3.02 GB against the servers' 1.84 GB, so stock
+   vLLM evicts a county's history before that county's next call and recomputes it.
+2. **Chunked history keeps memory under the limit, but on stock vLLM its summaries cost hits.** It needs
+   1.08–1.56 GB in every setting, and its hit rate holds at 65–66 % over the horizons (25 points above full
+   history at 84 days, with 57 % less memory). Where full history still fits, chunked is 10–13 points lower
+   (65.2 vs 78.5 % at 56 days; 58.2 vs 68.7 % at 15 counties): each fold rewrites the start of the prompt, so the
+   server recomputes it. With more counties each conversation gets a smaller share of the memory, so the limit
+   drops (largest prompt 1213 → 917 → 711 tokens at 10 / 15 / 20 counties), folds become frequent (10 → 35 → 80),
+   and the hit rate falls from 68.6 to 58.2 to 47.4 %.
+3. **Our KV management wins back most of that loss at the same memory.** With the same chunked prompts it
+   reaches 74.7 / 76.7 % at 56 / 84 days and 65.6 / 63.7 % at 15 / 20 counties: 7–16 points above stock vLLM, the
+   gain growing as memory gets tighter. At 84 days it is the best arm, 37 points above full history with 58 %
+   less memory. At 15 and 20 counties it is within 1–3 points of full history with 23–28 % less memory. Its
+   warm-up costs 1–5 s per run, outside the LLM time.
+4. **The scheduler that produced the calls changes almost none of this.** Baseline (FIFO) and Cycleplan inputs
+   give the same results within about 1 point. The one exception is full history at 84 days (40.1 vs 51.4 %):
+   when memory overflows, which history LRU evicts depends on the call order. Our method gives the same result
+   for both inputs (76.7 / 76.6 %), so the memory methods and Set A's scheduling can be used together.
+5. **None of the arms changes LLM time per cycle much at this scale.** All four are within 0.8 s of each
+   other (3.7–4.5 s at 10 counties, 5.6–6.0 s at 15, 7.5 s at 20). Full history at 84 days is the slowest (4.46 s vs 4.06–4.09 s
+   for chunked), the cost of recomputing evicted histories. Prompts are at most 3.5k tokens (full, 84 days) and
+   usually about 1.2k, so generating the answer dominates each call. LLM time is also small next to the
+   213–564 s cycle, so the memory work does not change Set A's wall times. One run stands out: Cycleplan input,
+   28 days, arm 4 at 5.42 s per cycle. Its first week took 9.5 s on fresh servers (4.7 s in the other runs);
+   weeks 2–4 took 4.0–4.1 s, the same as the other arms, and the FIFO input with the same arm took 4.12 s.
 
 Limits:
-- **The KV memory was never full.** Full history at 84 days needs 3.02 GB, below the two servers' combined
-  3.67 GB (2 × 32k tokens), so stock vLLM never had to evict a needed history. Arm 4's gain therefore most likely
-  comes from the warm-up re-sending the newly summarised prompts, not from its eviction order. Showing what the
-  eviction order adds needs a setting where memory is short (a smaller KV pool, or more counties and cycles).
-- At 4 cycles chunked never needs to summarise much, so arms 2, 3 and 4 give the same results. The context arms
-  only separate at 8 and 12 cycles.
-- One run per setting.
+- Arm 4's gain comes from its eviction order and its warm-up (re-sending the newly summarised prompts between
+  cycles) together. No arm runs one without the other, so their shares are not separated.
+- One KV memory size (16k tokens per server) and one run per setting.

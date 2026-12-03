@@ -124,6 +124,7 @@ scripts/kv_sim.py, directive_suite.py, plot_context.py   KV simulator, directive
 scripts/w4_synth.py  synthetic periodic workload (W4) through the KV simulator (CPU)
 scripts/hint_order.py  KV hints under the runtime's real call orders (FIFO grouped, LRCF) through the simulator (CPU)
 scripts/context_kv_eval.sh, context_kv_metrics.py   the context/KV evaluation (CLAUDE-context-kv.md) and its metrics
+scripts/context_kv_eval_2gpu_16k.sh, plot_context_kv_16k.py   its memory-short run (16k tokens per server) and per-week figures
 smoke_tests_3090/    context/KV smoke tests on one RTX 3090 (clarity3): results, figures, tables, run scripts
 tests/               python -m pytest tests/  (no GPU/torch; golden request bodies, context layer, fake-pool runtime)
 outputs/runtime/<strategy>_<mode>_<tag>/   trace.jsonl/csv, cycles.csv, summary.json, epi_/stages_/decisions_<fips>
