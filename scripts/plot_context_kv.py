@@ -65,8 +65,13 @@ for abl, (d, x, xlabel) in ABL.items():
                 ax.plot(a[x], a[col], marker="o", ms=4, lw=1.2, color=ARM_COLOR[arm], label=ARM_LABEL[arm])
             ax.set_xticks(sorted(di[x].unique()))
             ax.set_xlabel(xlabel)
-            ax.set_ylim(bottom=0)
             ax.set_title(inp_label)
+        # y from 0 to above the highest point of either panel (setting it per panel froze the top at the left
+        # panel's data, which clipped the right panel)
+        for ax in axes:
+            ax.relim()
+            ax.autoscale_view()
+        axes[0].set_ylim(bottom=0)
         axes[0].set_ylabel(ylabel)
         axes[1].legend(fontsize=7, frameon=False, loc="lower right")
         save(fig, f"{stem}_{abl}.png")

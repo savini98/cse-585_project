@@ -1,8 +1,9 @@
 #!/bin/bash
 # Memory-short run (CLAUDE-context-kv.md): the same four arms and setup as context_kv_eval_2gpu.sh (2 GPUs, one
 # vLLM server each, sticky affinity, the input run's own call order), with 16k tokens of KV memory per server
-# (NUM_BLOCKS=1000 x 16 tokens) instead of 32k, on the two 12-week runs (10 counties).
-# 8 jobs (2 runs x 4 arms), one 2-GPU job at a time. Results go to their own folder, next to the 32k ones.
+# (NUM_BLOCKS=1000 x 16 tokens) instead of 32k, on the same 10 input runs as the 32k runs (10 counties at 4/8/12
+# weekly cycles, then 20 and 15 counties at 4 cycles). 40 jobs (10 runs x 4 arms), one 2-GPU job at a time.
+# Results go to their own folder, next to the 32k ones. RUNS="<run dirs>" replays a subset instead.
 #   VLLM_BIN=/nfs/turbo/coe-alrodri/pkbiswas/cse585/venv-vllm085/bin/vllm bash scripts/context_kv_eval_2gpu_16k.sh
 #   then: .venv/bin/python scripts/context_kv_metrics.py outputs/replay_2gpu_16k
 #         .venv/bin/python scripts/plot_context_kv_16k.py
@@ -14,7 +15,11 @@ PY=${PY:-.venv/bin/python}
 D=${RUNS_DIR:-outputs/runtime}
 OUT=outputs/replay_2gpu_16k
 NUM_BLOCKS=1000                  # 16k tokens per server (the 32k runs used 2000)
-RUNS="$D/fifo_strict_p10h84 $D/cycleplan_pipelined_p10h84"
+RUNS=${RUNS:-"baselines/fifo_strict_10cty_w30 $D/cycleplan_pipelined_p10
+      $D/fifo_strict_p10h56 $D/cycleplan_pipelined_p10h56
+      $D/fifo_strict_p10h84 $D/cycleplan_pipelined_p10h84
+      $D/fifo_strict_p20 $D/cycleplan_pipelined_p20
+      $D/fifo_strict_p15 $D/cycleplan_pipelined_p15"}
 COMMON="--affinity sticky --burst-order trace --out $OUT"
 
 # Check first, without a GPU: every run exists and can be replayed this way (fake LLM, 2 servers, a few seconds).
