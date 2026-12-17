@@ -2,7 +2,7 @@
 # COVID ABM config -- county 01031 (Coffee County, AL), 2020-10-26 .. 2021-04-25
 #   1) bash calibrate.sh   fits weekly R_t, initial infected fraction, k to cases
 #   2) bash run.sh         runs the model (factual, CF 7) -> results/01031/run/
-# Edit the EPIDEMIC PARAMETERS block, then re-run. See README.md.
+# Edit the EPIDEMIC PARAMETERS block, then re-run. See README_EPI.md.
 # =============================================================================
 
 # -----------------------------------------------------------------------------

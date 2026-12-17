@@ -1,249 +1,150 @@
-# Epidemic Differentiable ABM — three-county test package (`test-ABM` branch)
+# Cycleplan: scheduling and memory for LLM-agent epidemic simulation
 
-This is a minimal, self-contained copy of the COVID-19 agent-based model, from 2020-10-26 to 2021-04-25. It ships
-one ready-to-run county, **01031 (Coffee, AL; 48,113 agents)**, with its population, case data, contact networks
-and calibration. Any other county is built with `prepare_county.sh` (section 3). The examples below use 01031;
-add `FIPS=<FIPS>` to any command for another county.
+CSE 585 project. A government agent and one regional agent per county (LLMs) steer an epidemic simulation of many
+counties. Each weekly cycle, the government forecasts every county on the GPU and writes a directive, each
+regional agent turns it into school and workplace closures, and the county's simulation advances one week on the CPU.
 
-Stored results and calibrated parameters are also included for **13013 (Barrow, GA)** and **17037 (DeKalb, IL)**
-in `reference_results/`. Their data and networks are not shipped; build them first with section 3.
+- **Experiment A, scheduling:** Cycleplan, our scheduler, plans each week's simulations and the next week's forecasts
+  together.
+- **Experiment B, context and KV cache:** how much history each LLM prompt carries, and our KV-cache management in
+  vLLM, tested on the LLM calls of the Cycleplan run.
 
-`config.yaml` is set to run on the **CPU for 7 days** (`device: cpu`, `HORIZON_DAYS: 7`): one iteration of 01031 takes
-about 3 minutes on 4 cores, so the default 30 iterations take about 1.5 hours (`CF_ITERS=5 bash run.sh` for fewer).
-For the GPU set `device: cuda`; a GPU run with `HORIZON_DAYS: 182` reproduces the reference results for 01031 byte
-for byte (`calibrated_params.txt` and `cf_raw_7.csv`).
+The steps below run **Cycleplan on 10 counties for 28 days** (4 weekly cycles). Section 5 shows how to run the other
+settings. Results and claims: [`REPORT.md`](REPORT.md). The epidemic simulator itself: [`README_EPI.md`](README_EPI.md).
 
 ## 1. Setup
 
-```bash
-git clone -b test-ABM https://github.com/complex-ai-lab/epi-diff-abm-dev.git
-cd epi-diff-abm-dev
-python3.11 -m venv .venv               # Python 3.11 (check `python --version`; clusters often default to another)
-.venv/bin/pip install -r requirements.txt   # an NVIDIA GPU is strongly recommended for calibration
-```
-
-Both scripts use `python` by default. Either activate the venv (`source .venv/bin/activate`) or pass it
-explicitly, e.g. `PY=.venv/bin/python bash calibrate.sh`.
-
-Calibration uses `torch.compile`, which builds a small C helper against the Python headers. If it fails with
-`fatal error: Python.h: No such file or directory` (no python3.11-devel on the node), point gcc at the cluster's
-copy, e.g. `export CPATH=/sw/pkgs/arc/python/3.11.5/include/python3.11` (Great Lakes).
-
-Preparing a new county (section 3) downloads from the Census API, which needs a free key
-(https://api.census.gov/data/key_signup.html) in a `.env` file at the repo root:
+You need Linux, Python 3.11, Slurm, 16 CPU cores and two NVIDIA GPUs on one node. We used two A100-80GB.
 
 ```bash
-echo "CENSUS_API_KEY=<your key>" > .env
+git clone https://github.com/savini98/cse-585_project.git
+cd cse-585_project
+module load python/3.11.5                   # Great Lakes only
+
+# simulator and runtime
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# vLLM for experiment A
+python3.11 -m venv .venv-llm
+.venv-llm/bin/pip install vllm==0.34.0
+
+# vLLM for experiment B: our cache plugin needs 0.8.5, and transformers 5.x breaks the Qwen tokenizer there
+python3.11 -m venv .venv-vllm085
+.venv-vllm085/bin/pip install vllm==0.8.5 transformers==4.57.6
 ```
 
-## 2. The config file — `config.yaml` (repo root)
+Then edit `scripts/runtime_job.sbatch` and `scripts/replay_job.sbatch` for your cluster:
+- `#SBATCH --account`, `--partition` and `--nodelist`: your account and a node with two GPUs;
+- `module load python/3.11.5`: your cluster's Python 3.11, or delete the line;
+- `HF_HOME`: a folder with about 20 GB free. vLLM downloads Qwen2.5-7B-Instruct there on first use.
 
-Everything is set in **`config.yaml`**. The block at the top is the one to edit:
+## 2. Data
 
-```yaml
-epidemic:
-  EXPOSED_TO_INFECTED_TIME: 3        # E -> I, days
-  INFECTED_TO_RECOVERED_TIME: 5      # I -> R, days
+Download the `data/` and `populations/` folders from the
+[shared Drive folder](https://drive.google.com/drive/folders/1vmXwl4rpoJAlKw28CjxH-S86orXroU2Y) and put them in the
+main folder of this repository, merged with the `data/` and `populations/` already there:
 
-  HORIZON_DAYS: 7                    # run.sh: days simulated after the 14-day burn-in (1..182)
-  R_T: null                          # transmission scale used by run.sh: null = calibrated weekly R_t,
-                                     #   a number = that R_t every week, a list of 26 = one per week
-  R_T_DAILY: null                    # daily R_t (replaces R_T): a list from 2020-10-26, or a CSV
-  INITIAL_INFECTED: null             # fraction infected at day 0; null = calibrated
-  K: null                            # reporting fraction (cases = k x new infections); null = calibrated
-
-  R_T_MIN: 0.1                       # calibration: bounds and starting value of R_t
-  R_T_MAX: 5.0
-  R_T_INIT: 2.5
-  R_T_BURN_IN: 1.0                   # fixed R_t during the 14 burn-in days
-
-  IMMUNITY_WANING_MODE: fixed        # none | fixed | stochastic
-  RECOVERED_TO_SUSCEPTIBLE_TIME: 60  # R -> S, days
-  VACCINATED_TO_SUSCEPTIBLE_TIME: 90 # V -> S, days
+```
+cse-585_project/
+  data/
+  populations/
 ```
 
-`R_T` is the transmission scale called R_t in the paper. It is **not** the beta of an SIR/SEIR model, and not
-the effective reproduction number of the simulated epidemic. Each day, a susceptible agent's infection
-probability is `1 - exp(-λ)` with λ = R_t × susceptibility(age) / mean interactions(age) × the sum over its
-infectious contacts of layer weight × infectiousness(E or I) × gamma infectiousness profile(days since
-infection); see `_lam` in `covid_abm/substeps/new_transmission/transition.py`.
+## 3. Experiment A: run Cycleplan
 
-Below it are:
-- **`run_settings`**: the calibration recipe (seed, contact-layer weights, Poisson loss, spline on log R_t,
-  251 epochs) and which counterfactual types to run (`CF_TYPES`, `CF_ITERS`).
-- **`simulation_metadata` / `state` / `substeps`**: the AgentTorch model definition, which you normally leave
-  alone.
-
-Any `run_settings` key can be overridden for one command from the shell, e.g. `EPOCHS=2 bash calibrate.sh`.
-To use a different config file, run `CONFIG=my_config.yaml bash run.sh`.
-
-## 3. Prepare a county's data and networks
-
-01031 is ready to run. For any other county, build its inputs first. This takes about 10 minutes and needs
-internet access and `CENSUS_API_KEY` (section 1):
+10 counties, 4 weekly cycles (28 days):
 
 ```bash
-bash prepare_county.sh 13013                    # everything below, in order
-TARGET_N=76182 bash prepare_county.sh 13013     # fix the number of agents (default: the ACS county population)
-STEPS="networks" bash prepare_county.sh 13013   # rerun only some steps
+NCOUNTIES=10 CYCLES=4 METHODS=cycleplan bash scripts/run_scheduling.sh
 ```
 
-To match the stored `reference_results/`, use `TARGET_N=76182` for 13013 and `TARGET_N=93295` for 17037.
-
-The steps, each a script you can also run by hand from the repo root:
-
-| step | script | what it does | writes |
-|---|---|---|---|
-| `cases` | `scripts/delphi_api.py` | daily confirmed cases and deaths (Delphi Epidata, `indicator-combination`) | `data/delphi_county_data/<FIPS>_data.csv` |
-| `census` | `scripts/census.py` | ACS 2020 age, household-size and occupation distributions | `data/state_data/<ST>/<FIPS>/agents_*.csv` |
-| `industry` | `scripts/fetch_industry_c24030.py` | ACS C24030 employed persons by sector | `data/state_data/<ST>/<FIPS>/agents_occupations_c24030.csv` |
-| `population` | `scripts/pums_population.py` | synthetic population: whole households from ACS PUMS, reweighted (IPU) to the county's age, household-size and sector totals | `data/population_data/<ST>_population_data/<FIPS>_population.csv`, `populations/pop<FIPS>/age.pickle`, `disease_stages.csv` |
-| `county` | `scripts/process_counties.py` | observed cases for 2020-10-26 to 2021-04-11 (negatives smoothed); school / workplace closures (`data/county_policy_data/`, county level, else state level); CDC first doses | `data/processed_data/<FIPS>/202010-202104/daily_data.csv`, `populations/pop<FIPS>/intervention.csv`, `mapping.json` |
-| `vacc65` | `scripts/backfill_vaccines_65plus.py` | CDC first doses for ages 65+ | `vaccines_65plus` column of `intervention.csv` |
-| `burnin` | `scripts/add_burnin_days.py` | prepends the 14 burn-in days (2020-10-12 to 2020-10-25) | `intervention.csv` (196 rows), `burnin_days.txt` |
-| `networks` | `networks/build_p0_networks.py` | 182 days of contact networks: household cliques, school and workplace small-world graphs, and a community layer scaled by Google mobility (`data/full_google_mob_data/`) | `data/networks/covid_output_p0/<FIPS>/mobility_networks/` |
-
-The networks are written as `.pkl` files (about 1 GB per county; the shipped 01031 networks are compressed `.npz`
-files, and both are read). The network step takes most of the time (about 8 minutes for 13013). Everything is
-seeded, so a rerun gives the same county. Counties outside the states listed in `ST_MAP` in `prepare_county.sh`
-need their state added there and to `FIPS_TO_ST` in the scripts.
-
-Then calibrate (section 4) and run. Check: rebuilding 13013 with `TARGET_N=76182` reproduces the original case data
-and intervention schedule exactly. The population matches to within one household. A 7-day run on it gives
-simulated cases within about 10% of `reference_results/13013/`.
-
-## 4. Calibrate the ABM
-
-```bash
-bash calibrate.sh                  # ~27 min on one A100 (set device: cuda first; impractically slow on CPU)
-OVERWRITE=1 bash calibrate.sh      # redo an existing calibration
-EPOCHS=2 bash calibrate.sh         # 1-minute smoke test
-FIPS=13013 bash calibrate.sh       # another county
-```
-
-Calibration fits **26 weekly R_t values, the initial infected fraction and k** to the observed daily cases,
-using the E→I, I→R, waning and vaccination settings in the config. It always uses the full window
-(`HORIZON_DAYS` applies to `run.sh` only). The result is written to
-
-```
-result_graphs/01031/202010-202104/0.0005_<E->I>_<I->R>_True_True_False_metro_0/
-    calibrated_params.txt   28 rows: R_t week 0..25, initial infected fraction, k
-    r_daily.txt, spline_coef.txt, spline_meta.json, training_loss.csv, per-epoch plots
-```
-
-The folder name contains E→I and I→R, so calibrations with different durations are stored side by side, and
-`run.sh` picks the one that matches the config. To use a specific calibration instead, pass
-`CALIBRATION=path/to/calibrated_params.txt` to `run.sh`.
-
-## 5. Generate counterfactuals
-
-`run.sh` runs the calibrated model under one or more counterfactual (CF) scenarios, each `CF_ITERS` stochastic
-iterations (default 30):
-
-```bash
-bash run.sh                                  # factual run (CF 7) -> results/01031/run/
-CF_TYPES=1,2,3,4,7 RUN_NAME=cf bash run.sh   # all four counterfactuals + factual -> results/01031/cf/
-CF_TYPES=1,7 CF_ITERS=5 RUN_NAME=quick bash run.sh
-OVERWRITE=1 bash run.sh                      # replace an existing output folder
-```
-
-`CF_TYPES` can also be set in `config.yaml` (`run_settings.CF_TYPES`). Five types are available; any other
-number is rejected:
-
-| CF | scenario |
+| argument | meaning |
 |---|---|
-| 1 | all open (school open, work open) |
-| 2 | school closed, work open |
-| 3 | school open, work closed |
-| 4 | all closed (school closed, work closed) |
-| **7** | **factual** (observed school and work closures) |
+| `NCOUNTIES=10` | number of counties; the list is in `counties_10.txt` |
+| `CYCLES=4` | number of weekly cycles |
+| `METHODS=cycleplan` | the scheduler |
 
-CF 1–4 hold school and work open or closed for the whole run. All five use the observed vaccinations.
+This submits one job, about 30 minutes. Follow it in `outputs/logs/runtime_<job id>.out`. Keep the node free of other
+work; it distorts the timings.
 
-Output in `results/<FIPS>/<RUN_NAME>/` (default `RUN_NAME=run`):
+## 4. Experiment B: run the context and KV-cache arms
 
-| file | contents |
-|---|---|
-| `cf_raw_<type>.csv` | raw per-iteration output of each CF type |
-| `counterfactual_data<type>*.csv`, `counterfactual_results<type>.png` | daily cases of each CF type, and a plot against the factual run |
-| `cases_sim_vs_observed.csv` | `day, date, simulated_cases, simulated_cases_sd, observed_cases` (CF 7) |
-| `seirv_daily.csv` | `day, date, S, E, I, R, V` — agent counts per day, mean over the iterations (CF 7) |
-| `r_t_daily.csv` | `day, date, phase, r_t` — the R_t used on every simulated day (CF 7) |
-| `config_used.yaml` | copy of the config the run used |
+When experiment A is done, replay the LLM calls of that Cycleplan run:
 
-The three summary CSVs always come from CF 7, so include 7 in `CF_TYPES`. `day` is the simulation step:
-days 0–13 (2020-10-12 to 2020-10-25) are an unscored burn-in, and day 14 is 2020-10-26, the first observed day.
-`observed_cases` is blank after 2021-04-11, where the case data ends.
-
-## 6. Run the ABM with a set rate
-
-To run with your own R_t instead of the calibrated one, edit `config.yaml` and run `run.sh` (use `RUN_NAME`
-so earlier results are not overwritten). Unset values (`null`) are taken from the calibration.
-
-**Constant or weekly R_t** (keeps the calibrated initial infected fraction and k):
-
-```yaml
-  R_T: 1.2                                   # or a list of 26 weekly values
-```
 ```bash
-RUN_NAME=r_t_1.2 bash run.sh
+NCOUNTIES=10 CYCLES=4 NUM_BLOCKS=1000 OUT=outputs/replay_2gpu_16k bash scripts/run_context_kv.sh
 ```
 
-**Daily R_t.** `R_T_DAILY` replaces `R_T` and takes one value per day.
-- A list in the config starts on 2020-10-26 and needs at least `HORIZON_DAYS` values; the burn-in keeps
-  `R_T_BURN_IN`:
-  ```yaml
-    R_T_DAILY: [1.30, 1.28, 1.25, 1.21, ...]
-  ```
-- A CSV with an `r_t` column is read the same way. If the CSV also has a `day` column, rows are placed by
-  simulation day, burn-in included. The easiest way to make one is to edit the `r_t` column of a previous
-  run's `r_t_daily.csv`:
-  ```bash
-  cp results/01031/run/r_t_daily.csv my_r_t.csv      # edit the r_t column
-  ```
-  ```yaml
-    R_T_DAILY: my_r_t.csv                           # relative to the repo root
-  ```
-  ```bash
-  RUN_NAME=my_r_t bash run.sh
-  ```
-  Feeding an unedited `r_t_daily.csv` back in reproduces that run exactly.
-
-**Without any calibration.** Set `R_T` (or `R_T_DAILY`), `INITIAL_INFECTED` and `K`, then run
-`RUN_NAME=my_params bash run.sh`. `reference_results/<FIPS>/config_<FIPS>.yaml` is a ready-made example: it
-has the county's calibrated 26 weekly `R_T`, `INITIAL_INFECTED` and `K` filled in, so
-`FIPS=<FIPS> CONFIG=reference_results/<FIPS>/config_<FIPS>.yaml bash run.sh` runs without a calibration file.
-
-**Horizon.** `HORIZON_DAYS: 60` simulates 2020-10-26 to 2020-12-24 after the 14-day burn-in; the maximum is 182.
-Because the randomness is fixed per day, a 60-day run is identical to the first 60 days of the full run.
-
-Set rates combine with counterfactuals, e.g. `CF_TYPES=1,7 RUN_NAME=r_t_1.2_cf bash run.sh` with `R_T: 1.2`.
-Check `results/01031/<RUN_NAME>/config_used.yaml` to confirm which settings a run used.
-
-## 7. Where the data is
-
-| path | contents |
+| argument | meaning |
 |---|---|
-| `populations/pop<FIPS>/age.pickle` | age group of each agent (0=20–29, 1=30–39, 2=40–49, 3=50–64, 4=65+, 5=<20) |
-| `populations/pop<FIPS>/disease_stages.csv` | initial stage of each agent (all susceptible; seeding is by the initial infected fraction) |
-| `populations/pop<FIPS>/intervention.csv` | one row per simulated day `t` (196 = 14 burn-in + 182): `date, school_intervention, occ_intervention` (0 open / 1 closed), `vaccines`, `vaccines_65plus` (first doses) |
-| `data/processed_data/<FIPS>/202010-202104/daily_data.csv` | observed daily cases (Delphi COVIDcast); the fit uses `cases_singular` |
-| `data/population_data/<STATE>_population_data/<FIPS>_population.csv` | synthetic population (age, household, occupation), input to the network build |
-| `data/networks/covid_output_p0/<FIPS>/mobility_networks/` | contact networks: `HOUSEHOLD_NETWORK.npz`, `SCHOOL_NETWORK.npz`, `occnets/<t>.npz` and `randnets/<t>.npz` (workplace and community, one per observed day) |
-| `data/full_google_mob_data/`, `data/county_policy_data/` | Google mobility reports (county rows only) and county closure policies, read by `prepare_county.sh` |
-| `reference_results/<FIPS>/` | stored factual (CF 7) results of the paper model for 01031, 13013 and 17037, with the config (`config_<FIPS>.yaml`) that reproduces them |
-| `result_graphs/`, `results/` | outputs written by the scripts |
+| `NCOUNTIES=10`, `CYCLES=4` | which Cycleplan run to replay; the same values as in experiment A |
+| `NUM_BLOCKS=1000` | KV memory per vLLM server, in blocks of 16 tokens (1000 = 16k tokens) |
+| `OUT=outputs/replay_2gpu_16k` | results folder |
 
-## 8. Code map
+This submits four jobs of a few minutes each, one per arm:
 
-| file | role |
+| arm | history in each prompt | KV cache |
+|---|---|---|
+| 1 | none | stock vLLM |
+| 2 | full | stock vLLM |
+| 3 | chunked (old weeks folded into a summary) | stock vLLM |
+| 4 | chunked | **ours**: evicts what is needed furthest in the future |
+
+## 5. Other settings
+
+Change the arguments of the same two commands:
+
+| argument | other values | used by |
+|---|---|---|
+| `CYCLES` | `8` (56 days), `12` (84 days) | A and B, same value in both |
+| `NCOUNTIES` | `15`, `20` (their extra counties' data is not in the Drive folder) | A and B, same value in both |
+| `METHODS` | `fifo`, `lrcf`, `milp`, or several: `"fifo lrcf milp cycleplan"` | A |
+| `NUM_BLOCKS` | e.g. `2000` (32k tokens), with a new `OUT` folder | B |
+
+For example, Cycleplan and the FIFO baseline for 84 days, then experiment B on that Cycleplan run:
+
+```bash
+NCOUNTIES=10 CYCLES=12 METHODS="fifo cycleplan" bash scripts/run_scheduling.sh
+NCOUNTIES=10 CYCLES=12 NUM_BLOCKS=1000 OUT=outputs/replay_2gpu_16k bash scripts/run_context_kv.sh
+```
+
+## 6. Results and plots
+
+**Where the results are**
+
+| folder | contents |
 |---|---|
-| `main.py` | entry point; reads `config.yaml`, seeds, builds the simulator, calls `abm_nets.eval_net` |
-| `abm_nets.py` | calibration loop (spline on log R_t, Poisson loss) and counterfactual / run loop |
-| `covid_abm/substeps/new_transmission/transition.py` | disease dynamics: S→E→I→R, S→V vaccination, waning, interventions |
-| `covid_abm/spline_basis.py` | B-spline basis for log R_t |
-| `agent_torch/` | AgentTorch simulation framework |
-| `calibrate.sh`, `run.sh` | the two launchers |
-| `prepare_county.sh`, `scripts/`, `networks/` | data preparation and network generation for a new county (section 3) |
+| `outputs/runtime/cycleplan_pipelined_p10/` | experiment A: `summary.json` (total time, utilisation), `cycles.csv` (time per week), `trace.csv` (every task), decisions and cases per county |
+| `outputs/replay_2gpu_16k/cycleplan_pipelined_p10_arm<1-4>_.../` | experiment B, one folder per arm: `summary.json`, `cycles.csv`, `calls.csv` (every LLM call) |
 
-The model code comes from the `preetom-dev` branch of `epi-diff-abm-dev`.
+Other settings change the name: `p<counties>`, plus `h<days>` when not 28 days, e.g. `cycleplan_pipelined_p10h84`.
+FIFO runs are named `fifo_strict_...`.
+
+**Experiment A plots**
+
+```bash
+# the Cycleplan run on its own -> outputs/runtime/cycleplan_pipelined_p10/results/
+.venv/bin/python scripts/plot_results.py outputs/runtime/cycleplan_pipelined_p10
+
+# Cycleplan against our saved FIFO baseline -> outputs/runtime/compare_p10/
+.venv/bin/python scripts/plot_results.py --compare baselines/fifo_strict_10cty_w30 \
+    outputs/runtime/cycleplan_pipelined_p10 --out outputs/runtime/compare_p10
+```
+
+We measured 852 s in total for Cycleplan and 1137 s for FIFO (25 % less). The saved baseline is for 10 counties and
+28 days on our hardware. For another setting or machine, also run experiment A with `METHODS=fifo` and compare against that run. To
+compare several settings, list all their runs, and add `--by counties` to group them by county count.
+
+**Experiment B plots**
+
+```bash
+.venv/bin/python scripts/context_kv_metrics.py outputs/replay_2gpu_16k
+.venv/bin/python scripts/plot_context_kv.py outputs/replay_2gpu_16k outputs/replay_2gpu_16k/figures
+```
+
+The first writes `context_kv_metrics.csv`; the second draws LLM time, cache hit rate, KV memory needed and arm 4's
+warm-up time. At 28 days we measured a hit rate of 41 % for arm 1 and 69 % for arms 2–4. The arms separate at longer
+horizons. Metric definitions: [`CLAUDE-context-kv.md`](CLAUDE-context-kv.md).
+
+The figures from our own runs are in `plots/`.

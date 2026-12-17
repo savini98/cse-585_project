@@ -29,6 +29,7 @@ METRICS = [("llm_time_per_cycle_s", "LLM time per cycle (s)", "llm_time"),
 t = pd.read_csv(os.path.join(root, "context_kv_metrics.csv"))
 assert (t.fallbacks == 0).all(), "an arm has fallbacks; it does not count"
 t["input"] = t.run.str.split("_").str[0]
+INPUT = {k: v for k, v in INPUT.items() if k in set(t.input)}  # one panel per kind of input run present
 t["days"] = t.cycles * 7
 t["cache_hit_rate"] *= 100
 
@@ -57,7 +58,8 @@ def save(fig, name):
 for abl, (d, x, xlabel) in ABL.items():
     for col, ylabel, stem in METRICS + [("warmup_s", "warm-up time (s)", "warmup")]:
         arms = [4] if stem == "warmup" else range(1, 5)  # warm-up exists only for arm 4 (between cycles)
-        fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), sharey=True)
+        fig, axes = plt.subplots(1, len(INPUT), figsize=(4.5 * len(INPUT), 3.6), sharey=True, squeeze=False)
+        axes = axes[0]
         for ax, (inp, inp_label) in zip(axes, INPUT.items()):
             di = d[d.input == inp]
             for arm in arms:
@@ -73,7 +75,27 @@ for abl, (d, x, xlabel) in ABL.items():
             ax.autoscale_view()
         axes[0].set_ylim(bottom=0)
         axes[0].set_ylabel(ylabel)
-        axes[1].legend(fontsize=7, frameon=False, loc="lower right")
+        axes[-1].legend(fontsize=7, frameon=False, loc="lower right")
         save(fig, f"{stem}_{abl}.png")
+
+# poster: hit rate vs horizon, Cycleplan input only, arms named as on the poster
+POSTER_LABEL = {4: "EpiRuntime (ours)\ncache-sized history + schedule-aware eviction",
+                3: "Cache-sized history\nstock vLLM eviction",
+                1: "No history\nstock vLLM eviction",
+                2: "Full history\nstock vLLM eviction"}
+d, x, xlabel = ABL["horizon"]
+di = d[d.input == "cycleplan"]
+fig, ax = plt.subplots(figsize=(6.5, 3.8))
+for arm in POSTER_LABEL:
+    a = di[di.arm == arm].sort_values(x)
+    ax.plot(a[x], a["cache_hit_rate"], marker="o", ms=4, lw=1.2, color=ARM_COLOR[arm], label=POSTER_LABEL[arm])
+ax.set_xticks(sorted(di[x].unique()))
+ax.set_xlabel(xlabel, fontsize=12)
+ax.set_ylim(0, 100)
+ax.tick_params(labelsize=12)
+ax.set_ylabel("hit rate (%)", fontsize=12)
+ax.set_title("KV cache hit rate")
+ax.legend(fontsize=9, frameon=False, loc="lower center", ncol=2)
+save(fig, "hit_rate_horizon_cycleplan.png")
 
 print(f"wrote {out}:", ", ".join(sorted(os.listdir(out))))

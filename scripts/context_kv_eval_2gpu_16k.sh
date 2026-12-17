@@ -13,8 +13,8 @@ cd "$(dirname "$0")/.."
 export VLLM_BIN
 PY=${PY:-.venv/bin/python}
 D=${RUNS_DIR:-outputs/runtime}
-OUT=outputs/replay_2gpu_16k
-NUM_BLOCKS=1000                  # 16k tokens per server (the 32k runs used 2000)
+OUT=${OUT:-outputs/replay_2gpu_16k}
+NUM_BLOCKS=${NUM_BLOCKS:-1000}                  # 16k tokens per server (the 32k runs used 2000)
 RUNS=${RUNS:-"baselines/fifo_strict_10cty_w30 $D/cycleplan_pipelined_p10
       $D/fifo_strict_p10h56 $D/cycleplan_pipelined_p10h56
       $D/fifo_strict_p10h84 $D/cycleplan_pipelined_p10h84

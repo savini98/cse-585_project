@@ -50,7 +50,7 @@ Measured from the committed run [baselines/fifo_strict_10cty_w30/](../baselines/
 | LLM servers | one vLLM per GPU, each with its own cache, `--gpu-memory-utilization 0.30`, `--max-model-len 8192` | same |
 | How LLM calls run | one at a time through the GPU worker that the scheduler picks | [runtime/resources.py](../runtime/resources.py) |
 | Peak GPU memory of the forecasting worker | 21.0 GB | `summary.json` |
-| Simulated days available | 196 (14 burn-in + 182), first decision at day 42 | `README.md`, `run_runtime.py` |
+| Simulated days available | 196 (14 burn-in + 182), first decision at day 42 | `README_EPI.md`, `run_runtime.py` |
 
 Consequences:
 

@@ -4,7 +4,7 @@ Project (mid-semester deck, `CSE585 Mid-semester Presentation.pptx`): *Scalable 
 Agents — scheduling and context management under limited compute.* Goal: minimise **per-cycle (per-day)
 simulation wall time** for many regions within a fixed CPU/GPU budget, then compare against baselines.
 
-This file is the working plan + conventions. The epidemic model itself is documented in `README.md`
+This file is the working plan + conventions. The epidemic model itself is documented in `README_EPI.md`
 (do not duplicate it here). Status markers: `[ ]` todo, `[~]` in progress, `[x]` done.
 
 Context and KV-cache management evaluation (arms, metrics, how to run): `CLAUDE-context-kv.md`.
@@ -254,7 +254,7 @@ Confirmed 2026-11-21:
 - **GPUs on lh2200 are Exclusive_Process**: vLLM and an ABM worker cannot share a GPU without **CUDA MPS**.
   `nvidia-cuda-mps-control -d` works as a user; the pipe dir must be a short path (`/tmp/mps_*`).
 - **CPU forward sim is cheap**: 0.055 s/day for 01031, 0.35 s/day for 34015 (4 threads); a 7-day step is
-  0.4–2.5 s. The README's "3 min per iteration" was eval_net overhead, not the simulation itself.
+  0.4–2.5 s. The `README_EPI.md` "3 min per iteration" was eval_net overhead, not the simulation itself.
 - **GPU forecasting dominates**: calibration ≈ 25 ms per simulated day per epoch (01031, fwd+bwd), so 25
   epochs at t=70 ≈ 45 s; CF1–4 × 5 iters × 14 days ≈ 6 s; LLM calls 0.15–0.6 s.
   → In strict mode the CPU stage is ~5 % of a cycle, so pipelining across cycles gains little unless the CPU
@@ -266,7 +266,7 @@ Confirmed 2026-11-21:
   the world's own reported cases after first_day (observed data before).
 - **Why the CPU step is cheap** (profiled 34015: 276k agents, 1.43M contact edges/day, 0.29 s/day on 4
   threads): a day is vectorised gather (`index_select`, ~60 %) + `scatter_add` + one `bernoulli` per agent,
-  with no per-agent Python loop. The README's own `run.sh` (7 days, CPU) takes 12 s in total here, not 3 min. Per cycle the
+  with no per-agent Python loop. The `README_EPI.md` own `run.sh` (7 days, CPU) takes 12 s in total here, not 3 min. Per cycle the
   CPU step simulates 7 days while the forecaster simulates ~1,300 (calibration, with backward) + 280 (CFs), so
   the GPU dominates even though it is ~16× faster per simulated day. The CPU becomes a bottleneck with an
   ensemble world step (e.g. 30 runs), much larger regions, or many counties per CPU worker.

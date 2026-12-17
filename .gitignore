@@ -20,3 +20,4 @@ data/networks/covid_output_p0/*
 !data/networks/covid_output_p0/01031/
 outputs/
 .venv-llm
+.venv-vllm085
